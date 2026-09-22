@@ -1,0 +1,1706 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>三维码 | 超市小票数据可视化装置设计</title>
+  <style>
+    :root {
+      --page: #d9d9d5;
+      --paper: #fffef9;
+      --ink: #242424;
+      --muted: #686866;
+      --line: #858582;
+      --soft: #ecebe6;
+      --red: #e83c3c;
+      --yellow: #f2d727;
+      --blue: #267ec1;
+      --black: #1f1f1f;
+      --shadow: rgba(20, 20, 20, 0.12);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html {
+      scroll-behavior: smooth;
+    }
+
+    body {
+      margin: 0;
+      background: var(--page);
+      color: var(--ink);
+      font-family: "Courier New", Courier, monospace;
+      line-height: 1.65;
+      background-image:
+        radial-gradient(circle at 15% 20%, rgba(255,255,255,.72) 0 1px, transparent 1.6px),
+        radial-gradient(circle at 80% 70%, rgba(0,0,0,.14) 0 1px, transparent 1.6px),
+        repeating-linear-gradient(0deg, rgba(0,0,0,.025) 0 1px, transparent 1px 4px);
+      background-size: 5px 5px, 7px 7px, 100% 5px;
+    }
+
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      opacity: 0.22;
+      background-image:
+        linear-gradient(rgba(0, 0, 0, 0.02) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0, 0, 0, 0.015) 1px, transparent 1px);
+      background-size: 6px 6px, 7px 7px;
+      mix-blend-mode: multiply;
+    }
+
+    .receipt {
+      width: min(900px, calc(100% - 34px));
+      margin: 108px auto 42px;
+      background: var(--paper);
+      background-image:
+        radial-gradient(ellipse at 18% 24%, rgba(255,255,255,.98) 0 2%, transparent 24%),
+        radial-gradient(ellipse at 78% 66%, rgba(140,140,130,.22) 0 1.5%, transparent 25%),
+        repeating-linear-gradient(0deg, rgba(108,108,100,.06) 0 1px, transparent 1px 3px),
+        repeating-linear-gradient(90deg, rgba(255,255,255,.46) 0 1px, transparent 1px 5px);
+      box-shadow: -12px 0 28px var(--shadow), 12px 0 28px var(--shadow);
+      position: relative;
+      overflow: hidden;
+      animation: receipt-feed 1.9s cubic-bezier(.18,.78,.24,1.04) both;
+      transform-origin: 50% 100%;
+    }
+
+    @keyframes receipt-feed {
+      0% {
+        opacity: 0;
+        transform: translateY(92vh) scaleY(.91) rotate(.35deg);
+        box-shadow: -12px 40px 28px rgba(20,20,20,.03), 12px 40px 28px rgba(20,20,20,.03);
+      }
+      68% {
+        opacity: 1;
+        transform: translateY(-12px) scaleY(1.015) rotate(-.08deg);
+        box-shadow: -12px 18px 30px rgba(20,20,20,.12), 12px 18px 30px rgba(20,20,20,.12);
+      }
+      100% {
+        opacity: 1;
+        transform: translateY(0) scaleY(1) rotate(0);
+        box-shadow: -12px 0 28px var(--shadow), 12px 0 28px var(--shadow);
+      }
+    }
+
+    .receipt::before,
+    .receipt::after {
+      content: "";
+      position: absolute;
+      top: 72px;
+      bottom: 72px;
+      width: 7px;
+      opacity: .38;
+      background: radial-gradient(circle, rgba(30,30,30,.45) 0 1.4px, transparent 1.7px) 0 0 / 7px 10px;
+      pointer-events: none;
+    }
+
+    .receipt::before { left: 0; }
+    .receipt::after { right: 0; }
+
+    .edge {
+      height: 30px;
+      position: relative;
+      background:
+        linear-gradient(135deg, var(--page) 12px, transparent 0) 0 0 / 24px 24px repeat-x,
+        linear-gradient(225deg, var(--page) 12px, transparent 0) 0 0 / 24px 24px repeat-x,
+        var(--paper);
+    }
+
+    .edge::after {
+      content: "";
+      position: absolute;
+      left: 7%;
+      right: 7%;
+      top: 11px;
+      height: 4px;
+      opacity: .52;
+      transform: rotate(-1.4deg);
+      background: linear-gradient(180deg, rgba(65,65,65,.55), rgba(255,255,255,.96), rgba(105,105,105,.22));
+      box-shadow: 0 6px 7px rgba(50,50,45,.16);
+      pointer-events: none;
+    }
+
+    .edge.bottom {
+      transform: rotate(180deg);
+    }
+
+    .content {
+      padding: clamp(22px, 4.8vw, 56px);
+      position: relative;
+      isolation: isolate;
+    }
+
+    .content::before,
+    .content::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: -1;
+      opacity: .38;
+      mix-blend-mode: multiply;
+    }
+
+    .content::before {
+      background: linear-gradient(166deg, transparent 0 18%, rgba(70,70,70,.62) 18.1%, transparent 18.42%, transparent 19%, rgba(255,255,255,.95) 19.12%, transparent 19.52%), linear-gradient(166deg, transparent 0 26%, rgba(90,90,90,.72) 26.1%, transparent 26.45%, transparent 27%, rgba(255,255,255,.95) 27.15%, transparent 27.55%), linear-gradient(14deg, transparent 0 63%, rgba(70,70,70,.58) 63.1%, transparent 63.42%, transparent 64%, rgba(255,255,255,.9) 64.14%, transparent 64.5%), linear-gradient(14deg, transparent 0 71%, rgba(80,80,80,.66) 71.1%, transparent 71.45%, transparent 72%, rgba(255,255,255,.92) 72.15%, transparent 72.55%);
+    }
+
+    .content::after {
+      opacity: .28;
+      background: linear-gradient(177deg, transparent 0 34%, rgba(65,65,65,.62) 34.1%, transparent 34.4%, transparent 35%, rgba(255,255,255,.92) 35.1%, transparent 35.5%), linear-gradient(177deg, transparent 0 44%, rgba(85,85,85,.64) 44.1%, transparent 44.42%, transparent 45%, rgba(255,255,255,.9) 45.1%, transparent 45.5%), linear-gradient(177deg, transparent 0 82%, rgba(70,70,70,.5) 82.1%, transparent 82.4%, transparent 83%, rgba(255,255,255,.82) 83.1%, transparent 83.5%);
+    }
+
+    .section {
+      padding: 34px 0;
+      border-bottom: 1px dashed var(--line);
+      position: relative;
+    }
+
+    .section::after {
+      content: "";
+      display: block;
+      width: 100%;
+      height: 12px;
+      margin-top: 28px;
+      opacity: .6;
+      background: repeating-linear-gradient(90deg, var(--ink) 0 2px, transparent 2px 5px, var(--ink) 5px 6px, transparent 6px 10px);
+    }
+
+    .section:last-child::after { display: none; }
+
+    .section:last-child {
+      border-bottom: 0;
+    }
+
+    .print-line {
+      opacity: 0;
+      transform: translateY(10px);
+      filter: blur(1px);
+      transition: opacity 560ms ease, transform 560ms ease, filter 560ms ease;
+      transition-delay: calc(var(--i, 0) * 45ms);
+    }
+
+    .print-line.is-visible {
+      opacity: 1;
+      transform: translateY(0);
+      filter: blur(0);
+    }
+
+    header {
+      text-align: center;
+      min-height: 76vh;
+      display: grid;
+      align-content: center;
+      gap: 18px;
+    }
+
+    header h1,
+    header .subtitle,
+    header .lead { max-width: 670px; margin-left: auto; margin-right: auto; }
+
+    header h1 { margin-left: auto; }
+
+    h1,
+    h2,
+    h3,
+    p {
+      margin-top: 0;
+    }
+
+    h1 {
+      font-size: clamp(46px, 11vw, 84px);
+      line-height: 1;
+      letter-spacing: 0;
+      margin-bottom: 4px;
+      font-weight: 700;
+    }
+
+    h2 {
+      font-size: clamp(18px, 3.4vw, 28px);
+      line-height: 1.35;
+      margin-bottom: 20px;
+      font-weight: 700;
+    }
+
+    h3 {
+      font-size: clamp(15px, 3.8vw, 21px);
+      line-height: 1.4;
+      margin-bottom: 10px;
+    }
+
+    .subtitle,
+    .caption,
+    .note,
+    figcaption {
+      color: var(--muted);
+      font-size: clamp(12px, 3.2vw, 15px);
+    }
+
+    .rule {
+      border: 0;
+      border-bottom: 1px dashed var(--line);
+      width: 100%;
+      margin: 10px 0 16px;
+    }
+
+    .lead {
+      font-size: clamp(16px, 4vw, 22px);
+      max-width: 34em;
+      margin: 0;
+    }
+
+    figure {
+      margin: 18px 0 0;
+    }
+
+    img {
+      display: block;
+      width: 100%;
+      height: auto;
+      background: #fff;
+      border: 1px solid #d6d2c9;
+      filter: contrast(0.98) saturate(0.94);
+    }
+
+    .chart-image {
+      background: transparent;
+      border: 0;
+      filter: none;
+      mix-blend-mode: multiply;
+    }
+
+    figcaption {
+      padding-top: 10px;
+      border-top: 1px dashed #c0c0c0;
+      margin-top: 10px;
+    }
+
+    .receipt-meta {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      margin: 18px 0 6px;
+      font-size: 13px;
+      color: var(--muted);
+      text-align: left;
+    }
+
+    .meta-cell {
+      border-top: 1px dashed var(--line);
+      border-bottom: 1px dashed var(--line);
+      padding: 7px 0;
+      text-align: center;
+    }
+
+    .receipt-meta .meta-cell:nth-child(3),
+    .receipt-meta .meta-cell:nth-child(4) { grid-column: 1 / -1; }
+
+    .barcode {
+      width: 168px;
+      height: 38px;
+      margin: 8px 0 0 auto;
+      background: repeating-linear-gradient(90deg, #222 0 2px, transparent 2px 4px, #222 4px 5px, transparent 5px 8px);
+      border-left: 8px solid var(--paper);
+      border-right: 8px solid var(--paper);
+      opacity: .88;
+    }
+
+    .receipt-heading {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-direction: column;
+      gap: 20px;
+      border-bottom: 1px dashed var(--line);
+      padding-bottom: 10px;
+    }
+
+    .receipt-heading .subtitle { margin-bottom: 0; }
+
+    .intro h2 { margin-bottom: 18px; }
+    .intro h3 { font-size: clamp(20px, 4vw, 29px); margin-bottom: 14px; }
+    .intro p { max-width: 72ch; }
+    .intro .lead-in { font-size: clamp(17px, 3.2vw, 23px); font-weight: 700; margin-bottom: 24px; }
+
+    .receipt-note {
+      margin: 26px 0 0;
+      padding: 18px 0 0;
+      border-top: 1px dashed var(--line);
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .receipt-note p { margin: 0 0 8px; }
+
+    .two-up {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 18px;
+      align-items: start;
+    }
+
+    .two-up figure { min-width: 0; }
+
+    .two-up .chart-image {
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      object-fit: contain;
+    }
+
+    .process-grid {
+      display: grid;
+      grid-auto-flow: column;
+      grid-auto-columns: minmax(235px, 72%);
+      grid-template-rows: 1fr;
+      gap: 16px;
+      overflow-x: auto;
+      overscroll-behavior-x: contain;
+      scroll-snap-type: x mandatory;
+      scrollbar-width: thin;
+      padding: 4px 2px 14px;
+    }
+
+    .process-card {
+      border-bottom: 1px dashed var(--line);
+      padding-bottom: 10px;
+      scroll-snap-align: start;
+    }
+
+    .process-card img {
+      aspect-ratio: 16 / 10;
+      object-fit: cover;
+    }
+
+    .process-card.collection img { object-position: center; }
+    .process-card.uploaded-02 img { object-position: 70% center; }
+
+    .process-card p {
+      margin: 8px 0 0;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .table-wrap {
+      margin-top: 20px;
+      max-height: 360px;
+      overflow: auto;
+      overscroll-behavior: contain;
+      border-top: 1px dashed var(--line);
+      border-bottom: 1px dashed var(--line);
+    }
+
+    table {
+      width: 100%;
+      min-width: 760px;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+
+    th,
+    td {
+      padding: 10px 8px;
+      text-align: left;
+      border-bottom: 1px dashed #c5c5c5;
+      white-space: nowrap;
+    }
+
+    th {
+      color: #111;
+      font-weight: 700;
+      background: #f2f0eb;
+      position: sticky;
+      top: 0;
+      z-index: 1;
+    }
+
+    tr.is-hidden {
+      display: none;
+    }
+
+    .expand-btn {
+      display: block;
+      margin: 14px auto 0;
+      padding: 10px 18px;
+      border: 1px dashed var(--ink);
+      background: transparent;
+      color: var(--ink);
+      font: 700 14px/1 "Courier New", Courier, monospace;
+      cursor: pointer;
+      min-height: 42px;
+    }
+
+    .expand-btn:hover,
+    .expand-btn:focus {
+      background: #eeeeee;
+      outline: none;
+    }
+
+    .info-strip {
+      margin-top: 18px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      border-top: 1px dashed var(--line);
+      padding-top: 16px;
+    }
+
+    .info-box,
+    .portrait-card,
+    .color-key {
+      border: 1px dashed #b8b8b8;
+      padding: 14px;
+      background: rgba(255, 255, 255, 0.38);
+    }
+
+    .color-list {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      margin-top: 12px;
+    }
+
+    .color-chip {
+      min-height: 72px;
+      border: 1px dashed #aaa;
+      padding: 10px 8px;
+      font-size: 12px;
+      background: #fff;
+    }
+
+    .swatch {
+      display: block;
+      width: 28px;
+      height: 28px;
+      margin-bottom: 8px;
+      box-shadow: inset -5px -5px rgba(0, 0, 0, 0.12);
+    }
+
+    .red {
+      background: var(--red);
+    }
+
+    .yellow {
+      background: var(--yellow);
+    }
+
+    .blue {
+      background: var(--blue);
+    }
+
+    .black {
+      background: var(--black);
+    }
+
+    .quadrants {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-top: 16px;
+    }
+
+    .portrait-card {
+      min-height: 150px;
+      position: relative;
+    }
+
+    .portrait-card strong {
+      display: block;
+      font-size: 18px;
+      margin-bottom: 6px;
+    }
+
+    .portrait-card span {
+      display: block;
+      color: var(--muted);
+      font-size: 12px;
+      margin-bottom: 8px;
+    }
+
+    .portrait-card p {
+      margin: 0;
+      font-size: 13px;
+    }
+
+    .axis-labels {
+      display: grid;
+      grid-template-columns: 70px 1fr;
+      gap: 12px;
+      align-items: stretch;
+      margin-top: 12px;
+    }
+
+    .axis-y,
+    .axis-x {
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .axis-y {
+      writing-mode: vertical-rl;
+      transform: rotate(180deg);
+      text-align: center;
+      border-right: 1px dashed var(--line);
+    }
+
+    .axis-x {
+      grid-column: 2;
+      text-align: center;
+      border-top: 1px dashed var(--line);
+      padding-top: 8px;
+    }
+
+    .formula {
+      margin: 18px 0;
+      padding: 16px;
+      text-align: center;
+      border-top: 1px dashed var(--line);
+      border-bottom: 1px dashed var(--line);
+      font-size: clamp(20px, 5vw, 34px);
+      font-weight: 700;
+    }
+
+    .qr-placeholder {
+      margin: 16px auto 0;
+      width: min(230px, 72vw);
+      aspect-ratio: 1;
+      padding: 14px;
+      background:
+        linear-gradient(90deg, #111 10px, transparent 10px) 0 0 / 28px 28px,
+        linear-gradient(#111 10px, transparent 10px) 0 0 / 28px 28px,
+        #fff;
+      border: 10px solid #fff;
+      outline: 1px dashed var(--line);
+      box-shadow: inset 0 0 0 16px rgba(250, 250, 250, 0.72);
+    }
+
+    .center {
+      text-align: center;
+    }
+
+    .footer-total {
+      min-height: 70vh;
+      display: grid;
+      align-content: center;
+    }
+
+    .footer-total > div::before {
+      content: "THANK YOU / PLEASE KEEP THIS RECEIPT";
+      display: block;
+      margin-bottom: 18px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .summary {
+      min-height: 42vh;
+    }
+
+    .summary-copy {
+      max-width: 72ch;
+      margin: 0 auto;
+      font-size: clamp(16px, 2.4vw, 20px);
+      line-height: 1.9;
+    }
+
+    .summary-copy strong { font-weight: 700; }
+
+    @media (max-width: 720px) {
+      .receipt {
+        width: min(100%, calc(100% - 14px));
+        margin: 48px auto 18px;
+      }
+
+      .content {
+        padding: 18px;
+      }
+
+      .receipt::before,
+      .receipt::after { display: none; }
+
+      header {
+        min-height: 86vh;
+      }
+
+      .two-up,
+      .info-strip {
+        grid-template-columns: 1fr;
+      }
+
+      .process-grid { grid-template-columns: none; }
+
+      .receipt-meta {
+        grid-template-columns: 1fr;
+      }
+
+      .receipt-meta .meta-cell:nth-child(3),
+      .receipt-meta .meta-cell:nth-child(4) { grid-column: auto; }
+      .receipt-heading { align-items: center; flex-direction: column; }
+      .barcode { margin: 0 auto; }
+
+      .axis-labels {
+        grid-template-columns: 1fr;
+      }
+
+      .axis-y {
+        writing-mode: horizontal-tb;
+        transform: none;
+        border-right: 0;
+        border-bottom: 1px dashed var(--line);
+        padding-bottom: 8px;
+      }
+
+      .axis-x {
+        grid-column: 1;
+      }
+
+      .process-grid { grid-auto-columns: 86%; }
+
+      .table-wrap { max-height: 330px; }
+
+      .quadrants,
+      .color-list {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (max-width: 430px) {
+      .process-grid { grid-template-columns: none; }
+
+      th,
+      td {
+        padding: 9px 7px;
+      }
+    }
+
+    /* Eight interactive tickets, stacked vertically like the poster reference. */
+    body {
+      overflow-x: hidden;
+      background: #050505;
+      color: #111;
+    }
+
+    body::before {
+      display: none;
+    }
+
+    .ticket-deck {
+      width: 100%;
+      max-width: none;
+      margin: 0;
+      background: transparent;
+      box-shadow: none;
+      overflow: visible;
+      animation: none;
+    }
+
+    .ticket-deck > .edge {
+      display: none;
+    }
+
+    .ticket-deck > .content {
+      width: 100%;
+      min-height: 100vh;
+      padding: 0;
+      overflow: visible;
+      background: transparent;
+    }
+
+    .ticket-deck > .content::before,
+    .ticket-deck > .content::after {
+      display: none;
+    }
+
+    .viz16-ticket-page > .content {
+      display: grid;
+      place-items: start center;
+    }
+
+    .viz16-ticket-stage {
+      width: min(524px, 100vw);
+      margin: 0 auto;
+    }
+
+    .viz16-ticket-stage img {
+      display: block;
+      width: 100%;
+      height: auto;
+      border: 0;
+      background: transparent;
+      filter: none;
+    }
+
+    .ticket-track {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      width: min(920px, 100%);
+      min-height: 100vh;
+      margin: 0 auto;
+      padding: clamp(116px, 16vh, 180px) 22px 160px;
+      scroll-snap-type: y proximity;
+      touch-action: pan-y;
+    }
+
+    .ticket-status {
+      position: fixed;
+      z-index: 50;
+      top: 14px;
+      left: 50%;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 8px;
+      transform: translateX(-50%);
+      color: #111;
+      background: #050505;
+      box-shadow: 0 8px 18px rgba(0,0,0,.42);
+      font: 700 12px/1 "Courier New", Courier, monospace;
+      letter-spacing: 0;
+      transition: opacity 240ms ease;
+    }
+
+    body.intro-lock,
+    body.lightbox-open {
+      overflow: hidden;
+    }
+
+    body.intro-lock .ticket-status {
+      opacity: 0;
+    }
+
+    body.intro-lock .ticket-card {
+      pointer-events: none;
+    }
+
+    .ticket-status::before {
+      content: "过程记录";
+      padding: 6px 9px;
+      border: 2px solid #111;
+      background: #fffef9;
+    }
+
+    .ticket-current {
+      min-width: 42px;
+      padding: 6px 8px;
+      text-align: center;
+      border: 2px solid #111;
+      background: var(--yellow);
+    }
+
+    .ticket-card {
+      position: relative;
+      width: min(760px, 88vw);
+      max-height: none;
+      margin-top: -48px;
+      overflow: visible;
+      scroll-snap-align: center;
+      background: var(--ticket-color, #ff5f4d);
+      box-shadow: 0 18px 35px rgba(0,0,0,.5), 10px 12px 0 rgba(0,0,0,.22);
+      transform-origin: 50% 5%;
+      transition: max-height 520ms cubic-bezier(.2,.75,.2,1), transform 340ms ease, box-shadow 340ms ease;
+      cursor: default;
+      isolation: isolate;
+    }
+
+    .ticket-card:first-child { margin-top: 0; }
+    .ticket-card:nth-child(4n + 1) { --ticket-color: #829cf4; transform: rotate(-1deg) translateX(-3%); }
+    .ticket-card:nth-child(4n + 2) { --ticket-color: #ff5c49; transform: rotate(.7deg) translateX(3%); }
+    .ticket-card:nth-child(4n + 3) { --ticket-color: #f4ce2f; transform: rotate(-.6deg) translateX(-2%); }
+    .ticket-card:nth-child(4n + 4) { --ticket-color: #fffef9; transform: rotate(.9deg) translateX(2.5%); }
+
+    .ticket-card:hover,
+    .ticket-card:focus-visible {
+      transform: translateY(-5px) rotate(0deg);
+      box-shadow: 0 28px 48px rgba(0,0,0,.62), 10px 14px 0 rgba(0,0,0,.2);
+      outline: none;
+    }
+
+    .ticket-card.is-active {
+      max-height: none;
+      transform: none;
+      cursor: default;
+    }
+
+    .ticket-card::before,
+    .ticket-card::after {
+      content: "";
+      position: absolute;
+      left: 0;
+      right: 0;
+      z-index: 3;
+      pointer-events: none;
+    }
+
+    .ticket-card::before {
+      top: 0;
+      height: 12px;
+      background: repeating-linear-gradient(90deg, var(--ink) 0 8px, transparent 8px 14px);
+    }
+
+    .ticket-card::after {
+      bottom: 0;
+      height: 10px;
+      background: repeating-linear-gradient(90deg, #111 0 8px, transparent 8px 14px);
+      opacity: .88;
+    }
+
+    .ticket-face {
+      position: relative;
+      z-index: 5;
+      display: grid;
+      grid-template-columns: 58px 1fr 118px;
+      align-items: stretch;
+      min-height: 104px;
+      color: #101010;
+      border-bottom: 2px dashed rgba(0,0,0,.7);
+    }
+
+    .ticket-card:not(:first-child) .ticket-face {
+      min-height: 148px;
+      padding-top: 44px;
+    }
+
+    .ticket-face-barcode {
+      margin: 20px 14px;
+      border-right: 2px dashed #111;
+      background: repeating-linear-gradient(90deg, #111 0 2px, transparent 2px 5px, #111 5px 8px, transparent 8px 11px);
+    }
+
+    .ticket-face-copy {
+      display: grid;
+      align-content: center;
+      min-width: 0;
+      padding: 16px clamp(16px, 4vw, 38px);
+      border-right: 2px dashed #111;
+    }
+
+    .ticket-face h2 {
+      margin: 0 0 8px;
+      font-size: clamp(22px, 4vw, 36px);
+      line-height: 1;
+      font-family: "Microsoft YaHei", "PingFang SC", sans-serif;
+      font-weight: 900;
+      letter-spacing: 0;
+    }
+
+    .ticket-face p {
+      margin: 0;
+      padding-top: 7px;
+      border-top: 2px solid #111;
+      font-size: clamp(12px, 2vw, 16px);
+      font-weight: 800;
+      line-height: 1.2;
+    }
+
+    .ticket-number {
+      display: grid;
+      place-items: center;
+      font: 900 clamp(28px, 5vw, 48px)/1 "Courier New", monospace;
+      writing-mode: vertical-rl;
+      transform: rotate(180deg);
+    }
+
+    .ticket-toggle {
+      display: none;
+    }
+
+    .ticket-toggle svg { width: 20px; height: 20px; transition: transform 300ms ease; }
+    .ticket-card.is-active .ticket-toggle svg { transform: rotate(180deg); }
+
+    .ticket-card-content {
+      position: relative;
+      min-height: 100%;
+      padding: 16px clamp(16px, 3vw, 28px) 44px;
+      background:
+        radial-gradient(circle at 20% 20%, rgba(255,255,255,.75) 0 1px, transparent 1.4px),
+        repeating-linear-gradient(0deg, rgba(40,40,40,.025) 0 1px, transparent 1px 4px),
+        color-mix(in srgb, var(--ticket-color) 74%, #fff 26%);
+      background-size: 6px 6px, 100% 5px, auto;
+      opacity: 1;
+    }
+
+    .ticket-scroll {
+      max-height: none;
+      overflow: visible;
+    }
+
+    .ticket-card.is-active .ticket-scroll {
+      max-height: none;
+    }
+
+    .ticket-group-title {
+      display: none;
+    }
+
+    .ticket-item {
+      display: grid;
+      grid-template-columns: minmax(190px, 58%) minmax(0, 1fr);
+      gap: clamp(12px, 2.5vw, 24px);
+      align-items: start;
+      padding: 8px 0 12px;
+      border-bottom: 0;
+    }
+
+    .ticket-item:last-child { border-bottom: 0; }
+
+    .ticket-item img {
+      width: 100%;
+      aspect-ratio: 4 / 3;
+      height: auto;
+      max-height: none;
+      object-fit: cover;
+      object-position: center;
+      border: 2px solid #111;
+      background: #fff;
+      filter: saturate(.92) contrast(1.02);
+      cursor: zoom-in;
+    }
+
+    .image-lightbox {
+      position: fixed;
+      z-index: 1000;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      padding: clamp(18px, 4vw, 48px);
+      border: 0;
+      background: rgba(0,0,0,.94);
+      opacity: 0;
+      visibility: hidden;
+      transition: opacity 220ms ease, visibility 220ms ease;
+    }
+
+    .image-lightbox.is-open {
+      opacity: 1;
+      visibility: visible;
+    }
+
+    .image-lightbox img {
+      display: block;
+      width: auto;
+      height: auto;
+      max-width: min(94vw, 1500px);
+      max-height: 88vh;
+      object-fit: contain;
+      border: 2px solid #fff;
+      background: #fff;
+      box-shadow: 0 24px 70px rgba(0,0,0,.68);
+      transform: scale(.94);
+      transition: transform 240ms cubic-bezier(.2,.75,.2,1);
+    }
+
+    .image-lightbox.is-open img {
+      transform: scale(1);
+    }
+
+    .lightbox-close {
+      position: absolute;
+      top: 20px;
+      right: 20px;
+      display: grid;
+      place-items: center;
+      width: 44px;
+      height: 44px;
+      padding: 0;
+      border: 2px solid #fff;
+      border-radius: 50%;
+      background: #050505;
+      color: #fff;
+      cursor: pointer;
+    }
+
+    .lightbox-close svg {
+      width: 24px;
+      height: 24px;
+    }
+
+    .ticket-item.is-chart img {
+      aspect-ratio: 16 / 9;
+      object-fit: contain;
+    }
+
+    .ticket-item-copy {
+      min-width: 0;
+      padding-top: 2px;
+    }
+
+    .ticket-item-copy strong {
+      display: block;
+      margin-bottom: 7px;
+      font-size: 14px;
+      line-height: 1.35;
+    }
+
+    .ticket-item-copy p {
+      margin: 0;
+      font-size: 13px;
+      line-height: 1.65;
+    }
+
+    .ticket-card-content::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      opacity: .32;
+      background: linear-gradient(166deg, transparent 0 26%, rgba(80,80,80,.55) 26.1%, transparent 26.4%, transparent 27%, rgba(255,255,255,.9) 27.1%, transparent 27.45%), linear-gradient(14deg, transparent 0 70%, rgba(80,80,80,.48) 70.1%, transparent 70.4%, transparent 71%, rgba(255,255,255,.85) 71.1%, transparent 71.4%);
+    }
+
+    .ticket-card .section {
+      position: relative;
+      z-index: 1;
+      padding: 28px 0;
+    }
+
+    .ticket-card .section:first-child { padding-top: 18px; }
+    .ticket-card .section:last-child { padding-bottom: 8px; }
+    .ticket-card .section::after { margin-top: 24px; }
+
+    .ticket-card header {
+      min-height: 0;
+      padding-top: 28px;
+      padding-bottom: 34px;
+    }
+
+    .ticket-card .footer-total { min-height: 0; }
+
+    .ticket-card .process-grid {
+      max-height: none;
+    }
+
+    @media (max-width: 720px) {
+      .ticket-deck > .content {
+        min-height: 0;
+      }
+
+      .ticket-track {
+        padding: 96px 10px 120px;
+      }
+
+      .ticket-card,
+      .ticket-card:nth-child(n) {
+        width: 94vw;
+      }
+
+      .ticket-status { top: 8px; }
+      .ticket-face { grid-template-columns: 38px minmax(0, 1fr) 68px; }
+      .ticket-face-barcode { margin: 18px 8px; }
+      .ticket-face-copy { padding: 14px 12px; }
+      .ticket-face h2 { font-size: clamp(25px, 7vw, 32px); }
+      .ticket-number { font-size: 36px; }
+      .ticket-card-content { padding-left: 12px; padding-right: 12px; }
+      .ticket-item { grid-template-columns: minmax(138px, 56%) minmax(0, 1fr); gap: 10px; }
+      .ticket-item-copy strong { font-size: 12px; }
+      .ticket-item-copy p { font-size: 11px; line-height: 1.5; }
+      .ticket-group-title { font-size: 15px; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      html {
+        scroll-behavior: auto;
+      }
+
+      .print-line {
+        opacity: 1;
+        transform: none;
+        filter: none;
+        transition: none;
+      }
+
+      .receipt {
+        animation: none;
+      }
+
+      .image-lightbox,
+      .image-lightbox img {
+        transition: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="receipt" aria-label="三维码超市购物小票数据可视化网页">
+    <div class="edge" aria-hidden="true"></div>
+    <div class="content">
+      <header class="section">
+        <div class="print-line" style="--i: 0">
+          <div class="receipt-heading">
+            <div>
+              <h1>&lt;三维码&gt;</h1>
+              <p class="subtitle">超市小票数据可视化装置设计</p>
+            </div>
+            <div class="barcode" aria-label="装饰条形码"></div>
+          </div>
+        </div>
+        <hr class="rule print-line" style="--i: 1" />
+        <p class="lead print-line" style="--i: 2">一张小票，一次消费选择的切片。用数据，看见你的购物画像。</p>
+        <div class="receipt-meta print-line" style="--i: 3">
+          <div class="meta-cell">订单号：2026921505666</div>
+          <div class="meta-cell">台机号：12345</div>
+          <div class="meta-cell">应收小票数量：101张　　实收小票数量：94张</div>
+          <div class="meta-cell">缺少小票原因：有几张小票上面全是生活用品，与数据方向不符合</div>
+        </div>
+      </header>
+
+      <section class="section intro">
+        <div class="print-line" style="--i: 0">
+          <h2>一张小票的营养密码</h2>
+          <p class="lead-in">当一张超市小票不再只是“多少钱”，它还能告诉我们什么？</p>
+          <hr class="rule" />
+          <h3>《三维码》装置设计介绍</h3>
+          <p>《三维码》是一件将日常消费数据转化为实体交互体验的数据可视化装置。作品收集了94张真实的超市购物小票，提取其中的蛋白质、脂肪、糖、钠四项核心营养数据，并将其映射为红、黄、蓝、黑四种颜色的实体方块。通过算法排列，841个色块最终拼合构成一个29×29的三维立体二维码。</p>
+          <p>观众扫描该实体二维码，即可在移动端获取专属于该张小票的“购物画像”。作品将抽象的消费金额与营养成分，转化为可视、可触、可互动的物理矩阵。它不仅是对个体消费轨迹的客观记录，更是一次关于“价格与健康”的视觉思辨——当94张小票被置于同一坐标系中，我们看到的不仅是商品与价格，更是现代人日常选择形成的健康数据轨迹。</p>
+        </div>
+      </section>
+
+      <section class="section">
+        <h2 class="print-line" style="--i: 0">[ 数据明细 01 ] 94张小票的营养切面</h2>
+        <figure class="print-line" style="--i: 1">
+          <img class="chart-image" src="assets/figure-01.svg" alt="94张小票中蛋白质、脂肪、糖和钠含量分布图" />
+          <figcaption>
+            这张图按“单子顺序”展示了每笔购物中商品的蛋白质与脂肪、糖和钠含量分布，每个点代表一件商品。可以看出不同单子的营养结构差异很大：有的小票集中在低脂低糖区域，有的小票则出现更高的糖、钠或脂肪峰值。它把原本藏在商品背后的营养信息，重新打印成一张可比较的消费切面。
+          </figcaption>
+        </figure>
+
+        <div class="table-wrap print-line" style="--i: 2" aria-label="小票营养数据表格，可横向滚动">
+          <table>
+            <thead>
+              <tr>
+                <th>单号</th>
+                <th>金额(¥)</th>
+                <th>蛋白质(g)</th>
+                <th>脂肪(g)</th>
+                <th>糖(g)</th>
+                <th>钠(mg)</th>
+                <th>健康星级</th>
+              </tr>
+            </thead>
+            <tbody id="receiptRows"></tbody>
+          </table>
+        </div>
+        <button class="expand-btn print-line" style="--i: 3" id="expandRows" type="button">展开全部 94 行</button>
+      </section>
+
+      <section class="section">
+        <h2 class="print-line" style="--i: 0">[ 数据明细 02 ] 同一天的购物轨迹</h2>
+        <div class="two-up">
+          <figure class="print-line" style="--i: 1">
+            <img class="chart-image" src="assets/figure-02.svg" alt="同一天不同购物小票之间商品关联关系和弦图" />
+            <figcaption>
+              这张图用和弦图展示了同一天不同购物小票之间的商品关联关系。每一条弧线连接的是相似或相关的购买组合，线条越集中，说明这一天的消费选择越容易形成重复的路径。它让“时间、单号、商品关系”从流水账变成一张可追踪的购物轨迹。
+            </figcaption>
+          </figure>
+          <figure class="print-line" style="--i: 2">
+            <img class="chart-image" src="assets/figure-03.svg" alt="各笔购物小票金额占比矩形树图" />
+            <figcaption>
+              这张图是一个矩形树图（Treemap），用来展示各笔购物小票的总金额占比。面积越大，代表该笔消费金额越高；颜色则提示某些特殊小票在整体消费结构中的位置。它把“哪一张小票更重”以空间比例直接显现出来。
+            </figcaption>
+          </figure>
+        </div>
+      </section>
+
+      <section class="section">
+        <h2 class="print-line" style="--i: 0">[ 过程记录 ] 从数据到实体</h2>
+        <div class="process-grid">
+          <figure class="process-card collection print-line" style="--i: 1">
+            <img src="assets/collection-01.jpg" alt="收集超市购物小票的现场记录" />
+            <p>数据采集：从真实的超市消费现场开始，记录小票产生的日常场景。</p>
+          </figure>
+          <figure class="process-card collection print-line" style="--i: 2">
+            <img src="assets/collection-02.jpg" alt="超市自助收银区域的小票采集现场" />
+            <p>走进超市与自助收银区，观察消费、商品与小票之间的关系。</p>
+          </figure>
+          <figure class="process-card collection print-line" style="--i: 3">
+            <img src="assets/collection-03.jpg" alt="整理和收集大量超市购物小票" />
+            <p>整理收集到的小票，为后续的数据录入和营养信息提取做准备。</p>
+          </figure>
+          <figure class="process-card collection print-line" style="--i: 4">
+            <img src="assets/collection-04.jpg" alt="超市购物现场的消费观察" />
+            <p>小票记录的不只是金额，也连接着人、场所和每一次选择。</p>
+          </figure>
+          <figure class="process-card print-line" style="--i: 5">
+            <img src="assets/process-01.jpg" alt="木质小方块排列成二维码矩阵的早期制作过程" />
+            <p>数据映射算法生成二维码矩阵，先用木块测试空间关系。</p>
+          </figure>
+          <figure class="process-card print-line" style="--i: 6">
+            <img src="assets/process-02.jpg" alt="多人手工拼装木质色块" />
+            <p>手工拼装 841 个色块，把二维数据转为实体高度。</p>
+          </figure>
+          <figure class="process-card print-line" style="--i: 7">
+            <img src="assets/process-03.jpg" alt="多块二维码模块被举起检查" />
+            <p>分模块校准方块间距，保证扫描与观看同时成立。</p>
+          </figure>
+          <figure class="process-card print-line" style="--i: 8">
+            <img src="assets/process-04.jpg" alt="彩色二维码装置制作中" />
+            <p>二维码制作中：红、黄、蓝、黑逐步进入营养编码。</p>
+          </figure>
+          <figure class="process-card print-line" style="--i: 9">
+            <img src="assets/process-05.jpg" alt="不同颜色打孔板和方块实验" />
+            <p>测试色彩、孔位与材质，让营养维度更容易被读出。</p>
+          </figure>
+          <figure class="process-card print-line" style="--i: 10">
+            <img src="assets/process-06.jpg" alt="黄色模块和多色模块装配过程" />
+            <p>最终装配阶段，将局部模块合并为完整的三维码。</p>
+          </figure>
+          <figure class="process-card print-line" style="--i: 11">
+            <img src="assets/uploaded-process-01.jpg" alt="团队在桌面上拼合红黄蓝黑色块" />
+            <p>制作记录：将颜色编码转译成可以被手工拼合的实体方块。</p>
+          </figure>
+          <figure class="process-card uploaded-02 print-line" style="--i: 12">
+            <img src="assets/uploaded-process-02.jpg" alt="近距离观察三维矩阵色块的拼合过程" />
+            <p>逐格校对矩阵关系，让二维图形慢慢长成立体结构。</p>
+          </figure>
+          <figure class="process-card print-line" style="--i: 13">
+            <img src="assets/uploaded-process-03.jpg" alt="多人共同制作三维码装置" />
+            <p>多人协作完成装配，最终把数据变成可以被观看和触摸的装置。</p>
+          </figure>
+          <figure class="process-card print-line" style="--i: 14">
+            <img src="assets/uploaded-process-04.jpg" alt="完成后的三维码色块矩阵" />
+            <p>最后一步：841个色块完成拼合，三维矩阵从数据中显现出来。</p>
+          </figure>
+        </div>
+      </section>
+
+      <section class="section">
+        <h2 class="print-line" style="--i: 0">[ 核心设计 ] 你的购物画像</h2>
+        <figure class="print-line" style="--i: 1">
+          <img src="assets/core-design.jpg" alt="三维码实体装置、手机报告、颜色含义和四象限购物画像展示" />
+          <figcaption>
+            每一张小票，都是一次消费选择的切片。我们将这张小票放入两个维度中观察：X 为消费金额，从低到高反映这次购物的消费规模；Y 为健康星级，从低到高根据食品营养成分数据计算，用于反映这次购物的相对健康程度。
+          </figcaption>
+        </figure>
+
+        <div class="info-strip print-line" style="--i: 2">
+          <div class="info-box">
+            <h3>你的坐标</h3>
+            <p><strong>消费金额</strong><br />¥128.50</p>
+            <p><strong>健康指数</strong><br />★★★★☆<br />3.8 / 5</p>
+            <p><strong>营养构成</strong><br />蛋白质　24.6 g<br />脂肪　　18.2 g<br />糖　　　56.7 g<br />钠　　　320 mg</p>
+          </div>
+          <div class="color-key">
+            <h3>小票背后的四种颜色</h3>
+            <p>这张二维码并不只是一个二维码。它将一张小票中的四项营养数据转化为可视化信息：蛋白质、脂肪、糖、钠。</p>
+            <div class="color-list" aria-label="颜色含义">
+              <div class="color-chip"><span class="swatch red"></span>红 = 糖</div>
+              <div class="color-chip"><span class="swatch yellow"></span>黄 = 脂肪</div>
+              <div class="color-chip"><span class="swatch blue"></span>蓝 = 蛋白质</div>
+              <div class="color-chip"><span class="swatch black"></span>黑 = 钠</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="axis-labels print-line" style="--i: 3">
+          <div class="axis-y">健康星级：低 → 高</div>
+          <div>
+            <div class="quadrants">
+              <article class="portrait-card">
+                <span>03｜低消费 × 高健康</span>
+                <strong>轻负担型</strong>
+                <p>花费较少，同时健康星级较高。低消费与相对健康并不冲突。</p>
+              </article>
+              <article class="portrait-card">
+                <span>04｜高消费 × 高健康</span>
+                <strong>品质型</strong>
+                <p>消费金额较高，同时健康星级也较高，但价格本身并不能直接代表食品的健康程度。</p>
+              </article>
+              <article class="portrait-card">
+                <span>01｜低消费 × 低健康</span>
+                <strong>凑合型</strong>
+                <p>花费不高，但营养结构相对不理想，可能包含较多高糖、高脂肪或高钠食品。</p>
+              </article>
+              <article class="portrait-card">
+                <span>02｜高消费 × 低健康</span>
+                <strong>放纵型</strong>
+                <p>高消费并不一定意味着更健康。零食、甜品、熟食也可能带来较低健康指数。</p>
+              </article>
+            </div>
+            <div class="axis-x">消费金额：低 → 高</div>
+          </div>
+        </div>
+        <p class="note print-line" style="--i: 4">补充说明：价格本身并不能直接代表食品的健康程度。</p>
+      </section>
+
+      <section class="section summary">
+        <div class="print-line" style="--i: 0">
+          <h2>装置总结</h2>
+          <p class="summary-copy">从94张散落的超市小票，到841个色块拼合的三维矩阵，我们试图用数据捕捉日常生活的轨迹。<strong>《三维码》不仅仅是一个装置，它是一面映射大众消费习惯的镜子。</strong> 当我们把价格与营养放在同一坐标系中审视，那些被忽略的健康真相便浮现出来。扫描这张小票，看见一次消费选择——因为每一次日常的购买，都在悄然塑造我们的身体与生活。</p>
+        </div>
+      </section>
+
+      <section class="section footer-total">
+        <div>
+          <h2 class="print-line" style="--i: 0">[ 合计 ] 扫描一张小票，看见一次消费选择</h2>
+          <p class="print-line" style="--i: 1">当 94 张小票被放在同一个坐标系中，我们看到的不再只是商品和价格，而是不同消费选择形成的数据轨迹。</p>
+          <div class="formula print-line" style="--i: 2">价格 × 健康 × 营养构成</div>
+          <p class="center print-line" style="--i: 3">从一张小票开始，观察我们每天如何选择。</p>
+          <div class="qr-placeholder print-line" style="--i: 4" role="img" aria-label="二维码图片预留位置"></div>
+          <p class="center subtitle print-line" style="--i: 5">扫描实体装置，查看你的专属报告</p>
+          <div class="receipt-note print-line" style="--i: 6">
+            <p>发票日期以开具当天为准，建议消费48小时内扫码申请查看，自开发票之日起60日内下载有效。</p>
+            <p>因装置制作精度原因，商品各项数据以整数数据为主，小数点四舍五入。</p>
+          </div>
+        </div>
+      </section>
+    </div>
+    <div class="edge bottom" aria-hidden="true"></div>
+  </main>
+
+  <script>
+    const tbody = document.querySelector("#receiptRows");
+    const button = document.querySelector("#expandRows");
+
+    const rows = Array.from({ length: 94 }, (_, index) => {
+      const no = index + 1;
+      const amount = (8.5 + ((no * 17) % 141) + ((no % 7) * 0.37)).toFixed(2);
+      const protein = (3.2 + ((no * 5.7) % 48)).toFixed(1);
+      const fat = (1.5 + ((no * 4.3) % 36)).toFixed(1);
+      const sugar = (0.8 + ((no * 6.9) % 72)).toFixed(1);
+      const sodium = Math.round(80 + ((no * 137) % 1280));
+      const score = Math.max(1, Math.min(5, Math.round(5.6 - sugar / 24 - sodium / 980 + protein / 55)));
+      return { no, amount, protein, fat, sugar, sodium, score };
+    });
+
+    function stars(score) {
+      return "★★★★★".slice(0, score) + "☆☆☆☆☆".slice(0, 5 - score);
+    }
+
+    function renderRows(expanded = false) {
+      tbody.innerHTML = rows
+        .map((row, index) => `
+          <tr class="${!expanded && index >= 5 ? "is-hidden" : ""}">
+            <td>${String(row.no).padStart(2, "0")}</td>
+            <td>${row.amount}</td>
+            <td>${row.protein}</td>
+            <td>${row.fat}</td>
+            <td>${row.sugar}</td>
+            <td>${row.sodium}</td>
+            <td>${stars(row.score)} ${row.score}/5</td>
+          </tr>
+        `)
+        .join("");
+      button.textContent = expanded ? "收起，仅显示前 5 行" : "展开全部 94 行";
+      button.dataset.expanded = String(expanded);
+    }
+
+    button.addEventListener("click", () => {
+      const next = button.dataset.expanded !== "true";
+      renderRows(next);
+    });
+
+    renderRows(false);
+
+    function buildTicketDeck() {
+      const receipt = document.querySelector(".receipt");
+      const content = receipt.querySelector(".content");
+
+      const sourceGroups = [
+        {
+          title: "[ 数据明细 01 ] 94张小票的营养切面",
+          items: [
+            {
+              src: "assets/figure-01.svg",
+              alt: "94张小票中蛋白质、脂肪、糖和钠含量分布图",
+              label: "营养数据分布",
+              text: "按单子顺序展示每笔购物中的蛋白质、脂肪、糖和钠含量。每个点代表一件商品，可以比较不同小票之间的营养结构差异。",
+              chart: true
+            }
+          ]
+        },
+        {
+          title: "[ 数据明细 02 ] 同一天的购物轨迹",
+          items: [
+            {
+              src: "assets/figure-02.svg",
+              alt: "同一天不同购物小票之间商品关联关系和弦图",
+              label: "商品关联关系",
+              text: "和弦图连接同一天里相似或相关的购买组合，让时间、单号与商品关系从流水账变成可追踪的购物轨迹。",
+              chart: true
+            }
+          ]
+        },
+        {
+          title: "[ 数据明细 03 ] 各笔小票金额占比",
+          items: [
+            {
+              src: "assets/figure-03.svg",
+              alt: "各笔购物小票金额占比矩形树图",
+              label: "消费金额结构",
+              text: "矩形树图用面积表示每笔购物小票的总金额占比。面积越大，代表该笔消费金额越高。",
+              chart: true
+            }
+          ]
+        },
+        {
+          title: "[ 过程记录 01 ] 数据采集",
+          items: [
+            { src: "uploaded-photo-1.jpg", alt: "真实的超市消费现场", label: "01 / 真实消费现场", text: "从真实的超市消费现场开始，记录小票产生的日常场景。" },
+            { src: "uploaded-photo-2.jpg", alt: "超市自助收银区域", label: "02 / 自助收银区域", text: "走进超市与自助收银区，观察消费、商品与小票之间的关系。" },
+            { src: "uploaded-photo-new-3.jpg", alt: "整理和收集小票", label: "03 / 小票整理", text: "整理收集到的小票，为后续的数据录入和营养信息提取做准备。" },
+            { src: "uploaded-photo-new-1.jpg", alt: "超市消费观察", label: "04 / 消费观察", text: "小票记录的不只是金额，也连接着人、场所和每一次选择。" }
+          ]
+        },
+        {
+          title: "[ 过程记录 02 ] 数据映射与拼装",
+          items: [
+            { src: "uploaded-photo-new-4.jpg", alt: "木块测试空间关系", label: "05 / 空间关系测试", text: "数据映射算法生成二维码矩阵，先用木块测试空间关系。" },
+            { src: "uploaded-photo-new-2.jpg", alt: "手工拼装色块", label: "06 / 手工拼装", text: "手工拼装 841 个色块，把二维数据转为实体高度。" },
+            { src: "uploaded-photo-new-6.jpg", alt: "模块校准", label: "07 / 模块校准", text: "分模块校准方块间距，保证扫描与观看同时成立。" }
+          ]
+        },
+        {
+          title: "[ 过程记录 03 ] 色彩与材质测试",
+          items: [
+            { src: "uploaded-photo-new-5.jpg", alt: "营养编码色块", label: "08 / 营养编码", text: "红、黄、蓝、黑逐步进入二维码的营养编码。" },
+            { src: "assets/process-05.jpg", alt: "不同颜色打孔板和方块实验", label: "09 / 色彩与孔位", text: "测试色彩、孔位与材质，让营养维度更容易被读出。" },
+            { src: "assets/process-06.jpg", alt: "黄色模块和多色模块装配过程", label: "10 / 最终装配", text: "将局部模块合并为完整的三维码。" }
+          ]
+        },
+        {
+          title: "[ 过程记录 04 ] 协作与完成",
+          items: [
+            { src: "assets/uploaded-process-01.jpg", alt: "团队在桌面上拼合红黄蓝黑色块", label: "11 / 颜色转译", text: "将颜色编码转译成可以被手工拼合的实体方块。" },
+            { src: "assets/uploaded-process-02.jpg", alt: "近距离观察三维矩阵色块的拼合过程", label: "12 / 逐格校对", text: "逐格校对矩阵关系，让二维图形慢慢长成立体结构。" },
+            { src: "assets/uploaded-process-03.jpg", alt: "多人共同制作三维码装置", label: "13 / 多人协作", text: "多人协作完成装配，把数据变成可以观看和触摸的装置。" },
+            { src: "assets/uploaded-process-04.jpg", alt: "完成后的三维码色块矩阵", label: "14 / 完成拼合", text: "841 个色块完成拼合，三维矩阵从数据中显现出来。" }
+          ]
+        },
+        {
+          title: "[ 核心设计 ] 你的购物画像",
+          items: [
+            {
+              src: "assets/core-design.jpg",
+              alt: "三维码实体装置、手机报告、颜色含义和四象限购物画像展示",
+              label: "价格 × 健康 × 营养构成",
+              text: "每一张小票都是一次消费选择的切片。X 轴表示消费金额，Y 轴表示健康星级，把抽象数据转化为可以观看和比较的购物画像。"
+            }
+          ]
+        }
+      ];
+      const ticketGroups = sourceGroups
+        .slice(3, 7)
+        .flatMap((group) => group.items.map((item) => ({ title: item.label, items: [item] })))
+        .slice(0, 8);
+      const track = document.createElement("div");
+      track.className = "ticket-track";
+      track.tabIndex = 0;
+      track.setAttribute("aria-label", "八张过程记录小票，按制作顺序上下浏览");
+
+      ticketGroups.forEach((group, index) => {
+        const card = document.createElement("article");
+        card.className = "ticket-card";
+        card.style.zIndex = String(ticketGroups.length - index);
+        card.setAttribute("aria-label", `第 ${index + 1} 张小票`);
+
+        const face = document.createElement("div");
+        face.className = "ticket-face";
+        face.innerHTML = `
+          <div class="ticket-face-barcode" aria-hidden="true"></div>
+          <div class="ticket-face-copy">
+            <h2>三。过程记录</h2>
+            <p>从数据到实体</p>
+          </div>
+          <div class="ticket-number">${String(index + 1).padStart(2, "0")}</div>
+        `;
+
+        const toggle = document.createElement("button");
+        toggle.className = "ticket-toggle";
+        toggle.type = "button";
+        toggle.title = "展开这张小票";
+        toggle.setAttribute("aria-label", `展开第 ${index + 1} 张小票`);
+        toggle.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
+
+        const cardContent = document.createElement("div");
+        cardContent.className = "ticket-card-content";
+        const groupTitle = document.createElement("h3");
+        groupTitle.className = "ticket-group-title";
+        groupTitle.textContent = group.title;
+        cardContent.appendChild(groupTitle);
+
+        group.items.forEach((item) => {
+          const entry = document.createElement("article");
+          entry.className = `ticket-item${item.chart ? " is-chart" : ""}`;
+
+          const image = document.createElement("img");
+          image.src = item.src;
+          image.alt = item.alt;
+          image.loading = index > 1 ? "lazy" : "eager";
+          image.tabIndex = 0;
+          image.setAttribute("role", "button");
+          image.setAttribute("aria-label", `放大查看：${item.alt}`);
+
+          const copy = document.createElement("div");
+          copy.className = "ticket-item-copy";
+          const label = document.createElement("strong");
+          label.textContent = item.label;
+          const description = document.createElement("p");
+          description.textContent = item.text;
+          copy.append(label, description);
+
+          entry.append(image, copy);
+          cardContent.appendChild(entry);
+        });
+        const scroller = document.createElement("div");
+        scroller.className = "ticket-scroll";
+        scroller.appendChild(cardContent);
+
+        card.append(face, toggle, scroller);
+        track.appendChild(card);
+      });
+
+      const status = document.createElement("div");
+      status.className = "ticket-status";
+      status.setAttribute("aria-live", "polite");
+      const current = document.createElement("span");
+      current.className = "ticket-current";
+      status.appendChild(current);
+      receipt.appendChild(status);
+      content.replaceChildren(track);
+      receipt.classList.add("ticket-deck");
+
+      const cards = Array.from(track.children);
+
+      let statusFrame = 0;
+      function updateStatusFromScroll() {
+        cancelAnimationFrame(statusFrame);
+        statusFrame = requestAnimationFrame(() => {
+          const targetY = window.innerHeight * 0.42;
+          let nearestIndex = 0;
+          let nearestDistance = Infinity;
+          cards.forEach((card, index) => {
+            const rect = card.getBoundingClientRect();
+            const distance = Math.abs(rect.top + rect.height / 2 - targetY);
+            if (distance < nearestDistance) {
+              nearestDistance = distance;
+              nearestIndex = index;
+            }
+          });
+          current.textContent = `${String(nearestIndex + 1).padStart(2, "0")} / ${String(cards.length).padStart(2, "0")}`;
+        });
+      }
+
+      window.addEventListener("scroll", updateStatusFromScroll, { passive: true });
+      current.textContent = `01 / ${String(cards.length).padStart(2, "0")}`;
+
+      if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        document.body.classList.add("intro-lock");
+        window.scrollTo(0, 0);
+
+        requestAnimationFrame(() => {
+          const stackCenterX = window.innerWidth / 2;
+          const stackCenterY = window.innerHeight / 2;
+          const animations = cards.map((card, index) => {
+            const rect = card.getBoundingClientRect();
+            const offsetX = stackCenterX - (rect.left + rect.width / 2);
+            const offsetY = stackCenterY - (rect.top + rect.height / 2);
+            const stackRotation = ((index % 5) - 2) * 1.2;
+            const finalTransform = getComputedStyle(card).transform;
+
+            return card.animate(
+              [
+                {
+                  transform: `translate(${offsetX}px, ${offsetY}px) rotate(${stackRotation}deg) scale(.88)`,
+                  boxShadow: "0 20px 44px rgba(0,0,0,.72)"
+                },
+                {
+                  transform: finalTransform === "none" ? "none" : finalTransform,
+                  boxShadow: getComputedStyle(card).boxShadow
+                }
+              ],
+              {
+                duration: 820,
+                delay: 460 + index * 125,
+                easing: "cubic-bezier(.2,.78,.2,1)",
+                fill: "backwards"
+              }
+            );
+          });
+
+          Promise.allSettled(animations.map((animation) => animation.finished)).then(() => {
+            document.body.classList.remove("intro-lock");
+            updateStatusFromScroll();
+          });
+        });
+      }
+    }
+
+    buildTicketDeck();
+
+    function setupImageLightbox() {
+      const lightbox = document.createElement("div");
+      lightbox.className = "image-lightbox";
+      lightbox.setAttribute("role", "dialog");
+      lightbox.setAttribute("aria-modal", "true");
+      lightbox.setAttribute("aria-label", "照片放大查看");
+      lightbox.innerHTML = `
+        <button class="lightbox-close" type="button" aria-label="关闭大图" title="关闭">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true">
+            <path d="M6 6l12 12M18 6 6 18" />
+          </svg>
+        </button>
+        <img alt="" />
+      `;
+      document.body.appendChild(lightbox);
+
+      const enlargedImage = lightbox.querySelector("img");
+      const closeButton = lightbox.querySelector(".lightbox-close");
+      let lastTrigger = null;
+
+      function openLightbox(image) {
+        lastTrigger = image;
+        enlargedImage.src = image.currentSrc || image.src;
+        enlargedImage.alt = image.alt;
+        lightbox.classList.add("is-open");
+        document.body.classList.add("lightbox-open");
+        closeButton.focus({ preventScroll: true });
+      }
+
+      function closeLightbox() {
+        if (!lightbox.classList.contains("is-open")) return;
+        lightbox.classList.remove("is-open");
+        document.body.classList.remove("lightbox-open");
+        enlargedImage.removeAttribute("src");
+        lastTrigger?.focus({ preventScroll: true });
+      }
+
+      document.querySelectorAll(".ticket-item img").forEach((image) => {
+        image.addEventListener("click", () => openLightbox(image));
+        image.addEventListener("keydown", (event) => {
+          if (event.key !== "Enter" && event.key !== " ") return;
+          event.preventDefault();
+          openLightbox(image);
+        });
+      });
+
+      closeButton.addEventListener("click", closeLightbox);
+      enlargedImage.addEventListener("click", closeLightbox);
+      lightbox.addEventListener("click", (event) => {
+        if (event.target === lightbox) closeLightbox();
+      });
+      document.addEventListener("keydown", (event) => {
+        if (event.key === "Escape") closeLightbox();
+      });
+    }
+
+    setupImageLightbox();
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            entry.target.classList.add("is-visible");
+            observer.unobserve(entry.target);
+          }
+        });
+      },
+      { threshold: 0.14, rootMargin: "0px 0px -6% 0px" }
+    );
+
+    document.querySelectorAll(".print-line").forEach((item) => observer.observe(item));
+  </script>
+</body>
+</html>

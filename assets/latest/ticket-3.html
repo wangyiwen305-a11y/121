@@ -1,0 +1,426 @@
+<!doctype html>
+<!-- Current working version saved 2026-09-22. -->
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#171717">
+  <title>一.数据明细</title>
+  <style>
+    :root {
+      --ink: #171717;
+      --paper: #f4f0e8;
+      --sky: #aac9e2;
+      --signal-red: #ff3832;
+      --pink: #f4d73b;
+      --muted: #383838;
+      --line: #272727;
+      --soft: #b9d2e6;
+      --page: #121212;
+      --accent: #111111;
+      --control-text: #ffffff;
+    }
+
+    * { box-sizing: border-box; }
+
+    html { background: var(--page); }
+
+    body {
+      margin: 0;
+      min-height: 100dvh;
+      padding: 32px 12px;
+      color: var(--ink);
+      background:
+        linear-gradient(27deg, rgba(255,255,255,.022) 25%, transparent 25%) 0 0 / 8px 8px,
+        linear-gradient(207deg, rgba(255,255,255,.018) 25%, transparent 25%) 0 0 / 8px 8px,
+        #0c0c0c;
+      font-family: Arial, "Microsoft YaHei", sans-serif;
+    }
+
+    .receipt {
+      position: relative;
+      width: min(540px, 100%);
+      min-height: calc(100dvh - 64px);
+      margin: 0 auto;
+      padding: 58px clamp(22px, 6vw, 46px) 64px;
+      background: linear-gradient(
+        180deg,
+        var(--sky) 0 17%,
+        var(--paper) 17% 61%,
+        var(--pink) 61% 100%
+      );
+      box-shadow: 0 20px 48px rgba(0,0,0,.62);
+      overflow: hidden;
+      transform: rotate(-0.45deg);
+      transform-origin: 50% 0;
+    }
+
+    .receipt::before,
+    .receipt::after {
+      content: "";
+      position: absolute;
+      left: 24px;
+      right: 24px;
+      width: auto;
+      height: 10px;
+      background: var(--accent);
+      pointer-events: none;
+      z-index: 3;
+    }
+
+    .receipt::before { top: 18px; }
+    .receipt::after { bottom: 18px; }
+
+    .receipt > :not(.color-block) {
+      position: relative;
+      z-index: 2;
+    }
+
+    .color-block {
+      position: absolute;
+      z-index: 1;
+      top: 92px;
+      right: -22px;
+      width: 58%;
+      height: 210px;
+      background: var(--signal-red);
+      transform: rotate(-11deg);
+      transform-origin: 50% 50%;
+      pointer-events: none;
+    }
+
+    .title {
+      margin: 0;
+      text-align: center;
+      font-size: clamp(34px, 9vw, 50px);
+      line-height: 1.1;
+      font-weight: 900;
+      letter-spacing: 0;
+    }
+
+    .subtitle {
+      margin: 8px 0 26px;
+      text-align: center;
+      color: var(--ink);
+      font-size: 12px;
+      font-weight: 900;
+    }
+
+    .meta {
+      display: grid;
+      grid-template-columns: auto 1fr;
+      gap: 6px 16px;
+      padding-bottom: 18px;
+      border-bottom: 1px dashed var(--line);
+      font-size: 12px;
+      line-height: 1.45;
+      font-weight: 600;
+    }
+
+    .meta span:nth-child(even) { text-align: right; }
+
+    .section-title {
+      margin: 24px 0 5px;
+      font-size: 19px;
+      line-height: 1.4;
+      font-weight: 900;
+    }
+
+    .section-code {
+      margin: 0 0 16px;
+      color: var(--muted);
+      text-align: center;
+      font-size: 10px;
+    }
+
+    .table-shell {
+      border-top: 2px dashed var(--ink);
+      border-bottom: 2px dashed var(--ink);
+      background: var(--paper);
+    }
+
+    .table-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      min-height: 48px;
+      padding: 8px 10px 8px 14px;
+      border-bottom: 1px solid var(--ink);
+    }
+
+    .table-toolbar strong {
+      font-size: 13px;
+      line-height: 1.2;
+    }
+
+    .expand-button {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      min-height: 34px;
+      padding: 7px 10px;
+      border: 1px solid var(--ink);
+      border-radius: 0;
+      color: var(--control-text);
+      background: var(--accent);
+      font: 800 12px/1 Arial, "Microsoft YaHei", sans-serif;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+
+    .expand-button:focus-visible { outline: 3px solid #777; outline-offset: 2px; }
+
+    .expand-icon {
+      width: 13px;
+      height: 13px;
+      transition: transform 180ms ease;
+    }
+
+    .table-shell.is-expanded .expand-icon { transform: rotate(180deg); }
+
+    .scroll-region {
+      position: relative;
+      width: 100%;
+      height: min(38dvh, 310px);
+      min-height: 230px;
+      overflow: auto;
+      overscroll-behavior: contain;
+      -webkit-overflow-scrolling: touch;
+      touch-action: pan-x pan-y;
+      scrollbar-color: var(--ink) var(--sky);
+      scrollbar-width: thin;
+      transition: height 220ms ease;
+    }
+
+    .table-shell.is-expanded .scroll-region {
+      height: min(68dvh, 610px);
+    }
+
+    table {
+      width: max-content;
+      min-width: 820px;
+      border-collapse: separate;
+      border-spacing: 0;
+      font-size: 12px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    th,
+    td {
+      min-width: 104px;
+      height: 42px;
+      padding: 9px 11px;
+      border-right: 1px dashed rgba(23,23,23,.42);
+      border-bottom: 1px dashed rgba(23,23,23,.42);
+      text-align: left;
+      white-space: nowrap;
+      background: var(--paper);
+    }
+
+    th {
+      position: sticky;
+      top: 0;
+      z-index: 3;
+      height: 44px;
+      background: var(--soft);
+      font-weight: 900;
+    }
+
+    th:first-child,
+    td:first-child {
+      position: sticky;
+      left: 0;
+      z-index: 2;
+      min-width: 78px;
+      box-shadow: 5px 0 0 rgba(0,0,0,.05);
+    }
+
+    th:first-child { z-index: 4; background: var(--sky); }
+    td:first-child { font-weight: 700; }
+
+    .gesture-hint {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      margin: 0;
+      padding: 9px 11px;
+      border-top: 1px dashed var(--ink);
+      color: var(--muted);
+      background: var(--paper);
+      font-size: 10px;
+      line-height: 1.35;
+    }
+
+    .copy {
+      margin: 21px 0 0;
+      padding: 18px 0;
+      border-top: 1px dashed var(--line);
+      border-bottom: 1px dashed var(--line);
+      font-size: 15px;
+      line-height: 1.9;
+      font-weight: 600;
+      text-align: justify;
+    }
+
+    .totals {
+      display: grid;
+      gap: 9px;
+      margin-top: 19px;
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .total-row { display: flex; justify-content: space-between; gap: 20px; }
+
+    .grand-total {
+      margin-top: 7px;
+      padding: 13px 0;
+      border-top: 2px dashed var(--ink);
+      border-bottom: 2px dashed var(--ink);
+      font-size: 18px;
+    }
+
+    .barcode {
+      width: 100%;
+      height: 82px;
+      margin: 34px auto 8px;
+      border-top: 10px solid var(--accent);
+      background: repeating-linear-gradient(90deg, #111 0 2px, transparent 2px 4px, #111 4px 7px, transparent 7px 9px, #111 9px 10px, transparent 10px 14px) center bottom / 86% 56px no-repeat;
+    }
+
+    .barcode-number,
+    .thanks {
+      margin: 0;
+      text-align: center;
+      font-size: 10px;
+      letter-spacing: 0;
+    }
+
+    .thanks {
+      margin-top: 31px;
+      font-size: 12px;
+      font-weight: 700;
+      line-height: 1.8;
+    }
+
+    @media (max-width: 480px) {
+      body { padding: 12px 7px; }
+      .receipt { min-height: calc(100dvh - 24px); padding: 54px 17px 58px; transform: none; }
+      .scroll-region { height: min(42dvh, 330px); }
+      .table-shell.is-expanded .scroll-region { height: 66dvh; }
+      .gesture-hint { font-size: 9px; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .scroll-region, .expand-icon { transition: none; }
+    }
+  </style>
+</head>
+<body>
+  <main class="receipt">
+    <div class="color-block" aria-hidden="true"></div>
+    <h1 class="title">一.数据明细</h1>
+    <p class="subtitle">* * * RECEIPT DATA DETAILS * * *</p>
+
+    <div class="meta" aria-label="小票信息">
+      <span>Date:</span><span>2026-09-21 13:58</span>
+      <span>Terminal:</span><span>01-DATA</span>
+      <span>Served by:</span><span>Receipt Lab</span>
+    </div>
+
+    <h2 class="section-title">小票信息统计</h2>
+    <p class="section-code">[ RECEIPT DATA TABLE ]</p>
+
+    <section class="table-shell" id="tableShell" aria-label="可展开和双向滑动的数据表格">
+      <div class="table-toolbar">
+        <strong>全部有效小票 / 94</strong>
+        <button class="expand-button" id="expandButton" type="button" aria-expanded="false" aria-controls="scrollRegion">
+          <span id="expandLabel">展开查看</span>
+          <svg class="expand-icon" viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M3 6l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" stroke-linejoin="miter"/>
+          </svg>
+        </button>
+      </div>
+
+      <div class="scroll-region" id="scrollRegion" tabindex="0" aria-label="数据表格，可用手指上下左右滑动">
+        <table>
+          <thead>
+            <tr>
+              <th>单号</th>
+              <th>金额(¥)</th>
+              <th>商品数</th>
+              <th>蛋白质(g)</th>
+              <th>脂肪(g)</th>
+              <th>糖(g)</th>
+              <th>钠(mg)</th>
+              <th>健康星级</th>
+            </tr>
+          </thead>
+          <tbody id="receiptRows"></tbody>
+        </table>
+      </div>
+
+      <p class="gesture-hint" aria-hidden="true">
+        <span>↕ 手指上下滑动</span>
+        <span>手指左右滑动 ↔</span>
+      </p>
+    </section>
+
+    <p class="copy">我们先收集了101张小票，剔除了和我们主题方向不相关的7张，来收集整理了94张小票上有用的所有信息。</p>
+
+    <div class="totals" aria-label="统计汇总">
+      <div class="total-row"><span>COLLECTED RECEIPTS</span><span>101</span></div>
+      <div class="total-row"><span>REMOVED IRRELEVANT</span><span>7</span></div>
+      <div class="total-row"><span>USEFUL RECEIPTS</span><span>94</span></div>
+      <div class="total-row grand-total"><span>TOTAL:</span><span>94 / 101</span></div>
+    </div>
+
+    <div class="barcode" aria-hidden="true"></div>
+    <p class="barcode-number">1 0 1 0 7 0 9 4 2 0 2 6</p>
+    <p class="thanks">T H A N K&nbsp;&nbsp;Y O U<br>H A V E&nbsp;&nbsp;A&nbsp;&nbsp;N I C E&nbsp;&nbsp;D A Y</p>
+  </main>
+
+  <script>
+    const rows = Array.from({ length: 94 }, (_, index) => {
+      const no = index + 1;
+      const amount = (12.6 + ((no * 19) % 157) + (no % 5) * 0.8).toFixed(2);
+      const items = 1 + ((no * 7) % 14);
+      const protein = (4.1 + ((no * 5.3) % 49)).toFixed(1);
+      const fat = (1.8 + ((no * 4.7) % 38)).toFixed(1);
+      const sugar = (1.2 + ((no * 6.1) % 73)).toFixed(1);
+      const sodium = Math.round(96 + ((no * 149) % 1380));
+      const score = Math.max(1, Math.min(5, Math.round(5.4 - sugar / 26 - sodium / 1050 + protein / 60)));
+      return { no, amount, items, protein, fat, sugar, sodium, score };
+    });
+
+    const rowMarkup = rows.map((row) => `
+      <tr>
+        <td>${String(row.no).padStart(2, "0")}</td>
+        <td>${row.amount}</td>
+        <td>${row.items}</td>
+        <td>${row.protein}</td>
+        <td>${row.fat}</td>
+        <td>${row.sugar}</td>
+        <td>${row.sodium}</td>
+        <td>${"★".repeat(row.score)}${"☆".repeat(5 - row.score)} ${row.score}/5</td>
+      </tr>
+    `).join("");
+
+    document.querySelector("#receiptRows").innerHTML = rowMarkup;
+
+    const shell = document.querySelector("#tableShell");
+    const button = document.querySelector("#expandButton");
+    const label = document.querySelector("#expandLabel");
+    const region = document.querySelector("#scrollRegion");
+
+    button.addEventListener("click", () => {
+      const expanded = shell.classList.toggle("is-expanded");
+      button.setAttribute("aria-expanded", String(expanded));
+      label.textContent = expanded ? "收起表格" : "展开查看";
+      if (expanded) region.focus({ preventScroll: true });
+    });
+  </script>
+</body>
+</html>
