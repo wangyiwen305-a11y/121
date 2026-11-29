@@ -1,20 +1,20 @@
 const assets = [
-  { type: "image", src: "latest/ticket-1.png", width: 508, height: 1545 },
-  { type: "image", src: "latest/ticket-2.png", width: 948, height: 1659 },
-  { type: "html", src: "latest/ticket-3.html", preview: "latest/ticket-3.png", width: 1072, height: 1947 },
-  { type: "image", src: "latest/ticket-4.png", width: 1422, height: 2532 },
-  { type: "image", src: "latest/ticket-5.png", width: 524, height: 1620 },
-  { type: "image", src: "latest/ticket-6.png", width: 1024, height: 1536 },
-  { type: "html", src: "latest/ticket-7.html", preview: "latest/ticket-7.png", width: 1072, height: 1947 },
-  { type: "image", src: "latest/ticket-8.png", width: 1000, height: 3340 },
-  { type: "image", src: "latest/ticket-9.png", width: 941, height: 1671 },
-  { type: "html", src: "latest/ticket-10.html", preview: "latest/ticket-10.png", width: 1072, height: 1947 },
-  { type: "image", src: "latest/ticket-11.png", width: 392, height: 1660 },
-  { type: "image", src: "latest/ticket-12.png", width: 416, height: 1600 },
-  { type: "image", src: "latest/ticket-13.png", width: 1055, height: 1491 }
+  { type: "image", src: "latest/ticket-1.png", preview: "previews/ticket-1.png", width: 508, height: 1545 },
+  { type: "image", src: "latest/ticket-2.png", preview: "previews/ticket-2.png", width: 948, height: 1659 },
+  { type: "html", src: "latest/ticket-3.html", preview: "latest/ticket-3-cutout.png", previewWidth: 556, previewHeight: 1891, width: 1072, height: 1947 },
+  { type: "image", src: "latest/ticket-4.png", preview: "previews/ticket-4.png", width: 1422, height: 2532 },
+  { type: "image", src: "latest/ticket-5.png", preview: "previews/ticket-5.png", width: 524, height: 1620 },
+  { type: "image", src: "latest/ticket-6.png", preview: "previews/ticket-6.png", width: 1024, height: 1536 },
+  { type: "html", src: "latest/ticket-7.html", preview: "previews/ticket-7.png", width: 1072, height: 1947 },
+  { type: "image", src: "latest/ticket-8.png", preview: "previews/ticket-8.png", width: 1000, height: 3340 },
+  { type: "image", src: "latest/ticket-9.png", preview: "previews/ticket-9.png", width: 941, height: 1671 },
+  { type: "html", src: "latest/ticket-10.html", preview: "previews/ticket-10.png", width: 1072, height: 1947 },
+  { type: "image", src: "latest/ticket-11.png", preview: "previews/ticket-11.png", width: 392, height: 1660 },
+  { type: "image", src: "latest/ticket-12.png", preview: "previews/ticket-12.png", width: 416, height: 1600 },
+  { type: "image", src: "latest/ticket-13.png", preview: "previews/ticket-13.png", width: 1055, height: 1491 }
 ];
 const PRELOAD_AHEAD = 2;
-const BUILD_VERSION = "20261129-3";
+const BUILD_VERSION = "20261129-5";
 const rotations = [-8, 6, -4, 8, -6, 4, -9, 7, -5, 5, -7, 4, -3];
 const offsets = [{x:0,y:-22},{x:-18,y:-4},{x:19,y:4},{x:-27,y:6},{x:27,y:-1},{x:-12,y:14},{x:14,y:12},{x:-30,y:20},{x:32,y:18},{x:-19,y:25},{x:22,y:29},{x:-11,y:34},{x:12,y:38}];
 
@@ -34,6 +34,7 @@ let openingTimer = 0;
 let transitionTimer = 0;
 let transformFrame = 0;
 let syncedResourceIndex = -1;
+let openingComplete = false;
 const pointers = new Map();
 let pinchStart = null;
 const prefetchedSources = new Set();
@@ -52,9 +53,13 @@ function revealImage(image, card) {
     if (!image.isConnected) return;
     card.classList.remove('is-resource-error');
     card.classList.add('is-resource-ready');
+    if (image.classList.contains('ticket-image-full')) card.classList.add('is-full-ready');
   };
-  if (typeof image.decode === 'function') image.decode().catch(() => {}).finally(() => requestAnimationFrame(reveal));
-  else requestAnimationFrame(reveal);
+  if (image.classList.contains('ticket-image-full') && typeof image.decode === 'function') {
+    image.decode().catch(() => {}).finally(() => requestAnimationFrame(reveal));
+  } else {
+    requestAnimationFrame(reveal);
+  }
 }
 
 function useFallbackImage(image, card, label) {
@@ -90,13 +95,14 @@ function createCards() {
     card.style.zIndex = String(assets.length - index);
     if (src.type === 'html') {
       card.classList.add('ticket--source');
+      card.style.aspectRatio = `${src.previewWidth || src.width} / ${src.previewHeight || src.height}`;
       const preview = document.createElement('img');
       preview.className = 'source-preview';
-      preview.dataset.src = `./assets/${src.preview}`;
+      preview.src = `./assets/${src.preview}?v=${BUILD_VERSION}`;
       preview.alt = `第 ${index + 1} 张小票预览`;
-      preview.width = src.width;
-      preview.height = src.height;
-      preview.loading = 'lazy';
+      preview.width = src.previewWidth || src.width;
+      preview.height = src.previewHeight || src.height;
+      preview.loading = 'eager';
       preview.decoding = 'async';
       preview.fetchPriority = 'low';
       preview.draggable = false;
@@ -177,7 +183,23 @@ function createCards() {
         dismissSourceToLeft(card);
       });
     } else {
+      card.classList.add('ticket--image');
+      card.style.aspectRatio = `${src.width} / ${src.height}`;
+      const preview = document.createElement('img');
+      preview.className = 'ticket-image-preview';
+      preview.src = `./assets/${src.preview}?v=${BUILD_VERSION}`;
+      preview.alt = '';
+      preview.width = src.width;
+      preview.height = src.height;
+      preview.loading = 'eager';
+      preview.decoding = 'async';
+      preview.fetchPriority = index === 0 ? 'high' : 'low';
+      preview.draggable = false;
+      preview.addEventListener('load', () => revealImage(preview, card));
+      preview.addEventListener('error', () => useFallbackImage(preview, card, `第 ${index + 1} 张`));
+      card.appendChild(preview);
       const image = document.createElement('img');
+      image.className = 'ticket-image-full';
       image.dataset.src = `./assets/${src.src}`;
       image.alt = `第 ${index + 1} 张小票`;
       image.width = src.width;
@@ -187,7 +209,7 @@ function createCards() {
       image.fetchPriority = index === 0 ? 'high' : 'low';
       image.draggable = false;
       image.addEventListener('load', () => revealImage(image, card));
-      image.addEventListener('error', () => useFallbackImage(image, card, `第 ${index + 1} 张`));
+      image.addEventListener('error', () => card.classList.add('is-resource-error'));
       card.appendChild(image);
     }
     stack.appendChild(card);
@@ -198,11 +220,12 @@ function createCards() {
 
 function currentCard() { return stack.querySelector(`[data-index="${activeIndex}"]`); }
 function syncCardResources() {
+  if (!openingComplete) return;
   if (syncedResourceIndex === activeIndex) return;
   syncedResourceIndex = activeIndex;
   [...stack.children].forEach((card) => {
     const index = Number(card.dataset.index);
-    const image = card.querySelector('img[data-src]');
+    const image = card.querySelector('.ticket-image-full[data-src]');
     const frame = card.querySelector('iframe[data-src]');
     const shouldPreload = index >= activeIndex && index <= activeIndex + PRELOAD_AHEAD;
 
@@ -212,8 +235,7 @@ function syncCardResources() {
         image.src = image.dataset.src;
       } else if (index < activeIndex && image.hasAttribute('src')) {
         image.removeAttribute('src');
-        delete image.dataset.fallbackApplied;
-        card.classList.remove('is-resource-ready', 'is-resource-error');
+        card.classList.remove('is-full-ready', 'is-resource-error');
       }
     }
 
@@ -480,6 +502,8 @@ function playOpeningSequence() {
 
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   openingTimer = window.setTimeout(() => {
+    openingComplete = true;
+    syncedResourceIndex = -1;
     expanded = true;
     zoom = 1;
     renderCards();
@@ -497,6 +521,7 @@ function reset() {
   pointers.clear();
   pinchStart = null;
   activeIndex = 0;
+  openingComplete = false;
   expanded = false;
   zoom = 1;
   drag = { active: false, x: 0, y: 0, baseY: 0 };

@@ -16,31 +16,28 @@
       --muted: #383838;
       --line: #272727;
       --soft: #b9d2e6;
-      --page: #121212;
+      --page: transparent;
       --accent: #111111;
       --control-text: #ffffff;
     }
 
     * { box-sizing: border-box; }
 
-    html { background: var(--page); }
+    html { background: transparent; }
 
     body {
       margin: 0;
       min-height: 100dvh;
-      padding: 32px 12px;
+      padding: 0;
       color: var(--ink);
-      background:
-        linear-gradient(27deg, rgba(255,255,255,.022) 25%, transparent 25%) 0 0 / 8px 8px,
-        linear-gradient(207deg, rgba(255,255,255,.018) 25%, transparent 25%) 0 0 / 8px 8px,
-        #0c0c0c;
+      background: transparent;
       font-family: Arial, "Microsoft YaHei", sans-serif;
     }
 
     .receipt {
       position: relative;
-      width: min(540px, 100%);
-      min-height: calc(100dvh - 64px);
+      width: 100%;
+      min-height: 100dvh;
       margin: 0 auto;
       padding: 58px clamp(22px, 6vw, 46px) 64px;
       background: linear-gradient(
@@ -49,9 +46,9 @@
         var(--paper) 17% 61%,
         var(--pink) 61% 100%
       );
-      box-shadow: 0 20px 48px rgba(0,0,0,.62);
+      box-shadow: none;
       overflow: hidden;
-      transform: rotate(-0.45deg);
+      transform: none;
       transform-origin: 50% 0;
     }
 
@@ -306,8 +303,8 @@
     }
 
     @media (max-width: 480px) {
-      body { padding: 12px 7px; }
-      .receipt { min-height: calc(100dvh - 24px); padding: 54px 17px 58px; transform: none; }
+      body { padding: 0; }
+      .receipt { min-height: 100dvh; padding: 54px 17px 58px; transform: none; }
       .scroll-region { height: min(42dvh, 330px); }
       .table-shell.is-expanded .scroll-region { height: 66dvh; }
       .gesture-hint { font-size: 9px; }

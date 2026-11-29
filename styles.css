@@ -58,14 +58,19 @@ body.is-opening .page-shell { opacity: 0; }
 .ticket { position: absolute; left: 50%; top: 50%; width: 43%; max-width: 188px; transform-origin: 50% 50%; user-select: none; -webkit-user-drag: none; cursor: grab; background: transparent; box-shadow: 0 18px 24px rgba(0,0,0,.38); contain: layout style; backface-visibility: hidden; transition: transform .48s cubic-bezier(.2,.85,.25,1), opacity .25s ease; }
 .ticket:active { cursor: grabbing; }
 .ticket.is-top, .ticket.is-dragging { will-change: transform, opacity; }
-.ticket:not(.ticket--source):not(.is-resource-ready) { background: #f4f2ec; }
+.ticket:not(.is-resource-ready) { background: transparent; box-shadow: none; }
 .ticket img { display: block; width: 100%; height: auto; pointer-events: none; opacity: 0; transition: opacity .18s ease; }
-.ticket.is-resource-ready img { opacity: 1; }
-.ticket--source { aspect-ratio: 1072 / 1947; overflow: hidden; background: #080808; }
+.ticket:not(.ticket--image).is-resource-ready img { opacity: 1; }
+.ticket--image { overflow: hidden; }
+.ticket--image .ticket-image-preview, .ticket--image .ticket-image-full { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.ticket--image.is-resource-ready .ticket-image-preview { opacity: 1; }
+.ticket--image.is-full-ready .ticket-image-preview { opacity: 0; }
+.ticket--image.is-full-ready .ticket-image-full { opacity: 1; }
+.ticket--source { aspect-ratio: 1072 / 1947; overflow: hidden; background: transparent; }
 .ticket--source .source-preview, .ticket--source iframe { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
-.ticket--source .source-preview { z-index: 1; object-fit: cover; opacity: 0; transition: opacity .18s ease; }
+.ticket--source .source-preview { z-index: 1; object-fit: contain; opacity: 0; transition: opacity .18s ease; }
 .ticket--source.is-resource-ready .source-preview { opacity: 1; }
-.ticket--source iframe { z-index: 2; border: 0; background: #080808; pointer-events: auto; touch-action: pan-y pinch-zoom; opacity: 0; transition: opacity .18s ease; }
+.ticket--source iframe { z-index: 2; border: 0; background: transparent; pointer-events: auto; touch-action: pan-y pinch-zoom; opacity: 0; transition: opacity .18s ease; }
 .ticket--source.is-frame-ready iframe { opacity: 1; }
 .ticket--source.is-frame-ready .source-preview { opacity: 0; }
 .source-dismiss { display: none; position: absolute; z-index: 12; top: 12px; right: 12px; align-items: center; gap: 6px; border: 1px solid rgba(255,255,255,.32); border-radius: 999px; padding: 8px 12px; color: #fff; background: rgba(12,12,12,.8); backdrop-filter: blur(8px); cursor: pointer; font-size: 11px; box-shadow: 0 6px 18px rgba(0,0,0,.28); }
