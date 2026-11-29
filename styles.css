@@ -90,8 +90,6 @@ body.is-opening .page-shell { opacity: 0; }
 .footer-note span:last-child { text-align: right; }
 
 @media (max-width: 540px) {
-  .page-shell.is-entering .stack { animation: stack-fade .4s ease-out both; }
-  .page-shell.is-entering .ambient-ticket { animation: none !important; opacity: .72; }
   .ticket { width: 46%; box-shadow: 0 12px 18px rgba(0,0,0,.34); transition-duration: .3s; }
   .ticket.is-expanded { top: 22px; width: 92%; transition-duration: .52s; }
   .ticket.ticket--wide-expanded.is-expanded { width: 86%; }
@@ -107,11 +105,6 @@ body.is-opening .page-shell { opacity: 0; }
 @keyframes stack-rise {
   from { opacity: 0; transform: translateY(112%); }
   72% { opacity: 1; transform: translateY(-2%); }
-  to { opacity: 1; transform: translateY(0); }
-}
-
-@keyframes stack-fade {
-  from { opacity: 0; transform: translateY(4%); }
   to { opacity: 1; transform: translateY(0); }
 }
 

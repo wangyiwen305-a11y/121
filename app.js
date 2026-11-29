@@ -14,7 +14,7 @@ const assets = [
   { type: "image", src: "latest/ticket-13.png", width: 1055, height: 1491 }
 ];
 const PRELOAD_AHEAD = 2;
-const BUILD_VERSION = "20261129-2";
+const BUILD_VERSION = "20261129-3";
 const rotations = [-8, 6, -4, 8, -6, 4, -9, 7, -5, 5, -7, 4, -3];
 const offsets = [{x:0,y:-22},{x:-18,y:-4},{x:19,y:4},{x:-27,y:6},{x:27,y:-1},{x:-12,y:14},{x:14,y:12},{x:-30,y:20},{x:32,y:18},{x:-19,y:25},{x:22,y:29},{x:-11,y:34},{x:12,y:38}];
 
@@ -479,13 +479,12 @@ function playOpeningSequence() {
   });
 
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const compactScreen = window.matchMedia('(max-width: 540px)').matches;
   openingTimer = window.setTimeout(() => {
     expanded = true;
     zoom = 1;
     renderCards();
     hint.classList.add('is-hidden');
-  }, reducedMotion ? 140 : compactScreen ? 650 : 1600);
+  }, reducedMotion ? 140 : 3300);
 }
 
 document.querySelector('#resetButton').addEventListener('click', reset);
