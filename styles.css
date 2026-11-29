@@ -55,19 +55,24 @@ body.is-opening .page-shell { opacity: 0; }
 .page-shell.is-entering .ambient-ticket--top { animation: ambient-top 1.25s 1.35s cubic-bezier(.18,.78,.22,1) both; }
 .page-shell.is-entering .ambient-ticket--bottom { animation: ambient-bottom 1.35s 1.42s cubic-bezier(.18,.78,.22,1) both; }
 .stack { position: absolute; z-index: 2; inset: 0; isolation: isolate; }
-.ticket { position: absolute; left: 50%; top: 50%; width: 43%; max-width: 188px; transform-origin: 50% 50%; user-select: none; -webkit-user-drag: none; cursor: grab; background: #f4f2ec; box-shadow: 0 18px 24px rgba(0,0,0,.38); transition: transform .48s cubic-bezier(.2,.85,.25,1), width .48s cubic-bezier(.2,.85,.25,1), opacity .25s ease; }
+.ticket { position: absolute; left: 50%; top: 50%; width: 43%; max-width: 188px; transform-origin: 50% 50%; user-select: none; -webkit-user-drag: none; cursor: grab; background: transparent; box-shadow: 0 18px 24px rgba(0,0,0,.38); contain: layout style; backface-visibility: hidden; transition: transform .48s cubic-bezier(.2,.85,.25,1), opacity .25s ease; }
 .ticket:active { cursor: grabbing; }
-.ticket.is-top, .ticket.is-dragging { will-change: transform, width; }
+.ticket.is-top, .ticket.is-dragging { will-change: transform, opacity; }
+.ticket:not(.ticket--source):not(.is-resource-ready) { background: #f4f2ec; }
 .ticket img { display: block; width: 100%; height: auto; pointer-events: none; opacity: 0; transition: opacity .18s ease; }
 .ticket.is-resource-ready img { opacity: 1; }
 .ticket--source { aspect-ratio: 1072 / 1947; overflow: hidden; background: #080808; }
-.ticket--source iframe { display: block; width: 100%; height: 100%; border: 0; background: #080808; pointer-events: auto; touch-action: pan-y pinch-zoom; opacity: 0; transition: opacity .18s ease; }
-.ticket--source.is-resource-ready iframe { opacity: 1; }
+.ticket--source .source-preview, .ticket--source iframe { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
+.ticket--source .source-preview { z-index: 1; object-fit: cover; opacity: 0; transition: opacity .18s ease; }
+.ticket--source.is-resource-ready .source-preview { opacity: 1; }
+.ticket--source iframe { z-index: 2; border: 0; background: #080808; pointer-events: auto; touch-action: pan-y pinch-zoom; opacity: 0; transition: opacity .18s ease; }
+.ticket--source.is-frame-ready iframe { opacity: 1; }
+.ticket--source.is-frame-ready .source-preview { opacity: 0; }
 .source-dismiss { display: none; position: absolute; z-index: 12; top: 12px; right: 12px; align-items: center; gap: 6px; border: 1px solid rgba(255,255,255,.32); border-radius: 999px; padding: 8px 12px; color: #fff; background: rgba(12,12,12,.8); backdrop-filter: blur(8px); cursor: pointer; font-size: 11px; box-shadow: 0 6px 18px rgba(0,0,0,.28); }
 .ticket--source.is-top .source-dismiss { display: inline-flex; }
 .source-dismiss:hover, .source-dismiss:focus-visible { background: #fff; color: #111; outline: none; }
 .ticket.is-top { z-index: 20; }
-.ticket.is-expanded { top: 22px; width: 90%; max-width: none; transform-origin: 50% 0; transition: transform 1.35s cubic-bezier(.2,.78,.2,1), width 1.35s cubic-bezier(.2,.78,.2,1), top 1.35s cubic-bezier(.2,.78,.2,1), opacity .5s ease; }
+.ticket.is-expanded { top: 22px; width: 90%; max-width: none; transform-origin: 50% 0; transition: transform .72s cubic-bezier(.2,.78,.2,1), opacity .35s ease; }
 .ticket.ticket--wide-expanded.is-expanded { width: 82%; }
 .ticket.ticket--wide-expanded.is-expanded { transform-origin: 50% 0; }
 .ticket--source.is-expanded { top: 0; width: 100%; height: 100%; max-width: none; aspect-ratio: auto; transform-origin: 50% 0; }

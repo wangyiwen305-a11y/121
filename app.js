@@ -1,20 +1,20 @@
 const assets = [
   { type: "image", src: "latest/ticket-1.png", width: 508, height: 1545 },
   { type: "image", src: "latest/ticket-2.png", width: 948, height: 1659 },
-  { type: "html", src: "latest/ticket-3.html" },
+  { type: "html", src: "latest/ticket-3.html", preview: "latest/ticket-3.png", width: 1072, height: 1947 },
   { type: "image", src: "latest/ticket-4.png", width: 1422, height: 2532 },
   { type: "image", src: "latest/ticket-5.png", width: 524, height: 1620 },
   { type: "image", src: "latest/ticket-6.png", width: 1024, height: 1536 },
-  { type: "html", src: "latest/ticket-7.html" },
+  { type: "html", src: "latest/ticket-7.html", preview: "latest/ticket-7.png", width: 1072, height: 1947 },
   { type: "image", src: "latest/ticket-8.png", width: 1000, height: 3340 },
   { type: "image", src: "latest/ticket-9.png", width: 941, height: 1671 },
-  { type: "html", src: "latest/ticket-10.html" },
+  { type: "html", src: "latest/ticket-10.html", preview: "latest/ticket-10.png", width: 1072, height: 1947 },
   { type: "image", src: "latest/ticket-11.png", width: 392, height: 1660 },
   { type: "image", src: "latest/ticket-12.png", width: 416, height: 1600 },
   { type: "image", src: "latest/ticket-13.png", width: 1055, height: 1491 }
 ];
 const PRELOAD_AHEAD = 2;
-const BUILD_VERSION = "20261129-1";
+const BUILD_VERSION = "20261129-2";
 const rotations = [-8, 6, -4, 8, -6, 4, -9, 7, -5, 5, -7, 4, -3];
 const offsets = [{x:0,y:-22},{x:-18,y:-4},{x:19,y:4},{x:-27,y:6},{x:27,y:-1},{x:-12,y:14},{x:14,y:12},{x:-30,y:20},{x:32,y:18},{x:-19,y:25},{x:22,y:29},{x:-11,y:34},{x:12,y:38}];
 
@@ -31,9 +31,46 @@ let drag = { active: false, pointerId: null, startX: 0, startY: 0, x: 0, y: 0, b
 let zoom = 1;
 let sourcePinchStartZoom = 1;
 let openingTimer = 0;
+let transitionTimer = 0;
+let transformFrame = 0;
 let syncedResourceIndex = -1;
 const pointers = new Map();
 let pinchStart = null;
+const prefetchedSources = new Set();
+const runWhenIdle = window.requestIdleCallback
+  ? (task) => window.requestIdleCallback(task, { timeout: 1200 })
+  : (task) => window.setTimeout(task, 32);
+
+function fallbackImage(label) {
+  const safeLabel = String(label).replace(/[<>&"']/g, '');
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="600" height="900" viewBox="0 0 600 900"><rect width="600" height="900" fill="#171717"/><rect x="32" y="32" width="536" height="836" fill="none" stroke="#4f4f4f" stroke-width="3" stroke-dasharray="12 12"/><text x="300" y="430" fill="#bdbdbd" font-family="sans-serif" font-size="28" text-anchor="middle">图片暂未加载</text><text x="300" y="478" fill="#727272" font-family="sans-serif" font-size="18" text-anchor="middle">${safeLabel}</text></svg>`;
+  return `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(svg)}`;
+}
+
+function revealImage(image, card) {
+  const reveal = () => {
+    if (!image.isConnected) return;
+    card.classList.remove('is-resource-error');
+    card.classList.add('is-resource-ready');
+  };
+  if (typeof image.decode === 'function') image.decode().catch(() => {}).finally(() => requestAnimationFrame(reveal));
+  else requestAnimationFrame(reveal);
+}
+
+function useFallbackImage(image, card, label) {
+  if (image.dataset.fallbackApplied === 'true') return;
+  image.dataset.fallbackApplied = 'true';
+  card.classList.add('is-resource-error');
+  image.src = fallbackImage(label);
+}
+
+function prefetchSource(url) {
+  if (!url || prefetchedSources.has(url)) return;
+  prefetchedSources.add(url);
+  runWhenIdle(() => {
+    fetch(url, { cache: 'force-cache', priority: 'low' }).catch(() => prefetchedSources.delete(url));
+  });
+}
 
 function scrollLimit(card) {
   return Math.max(260, card.scrollHeight - screen.clientHeight - 24);
@@ -53,6 +90,19 @@ function createCards() {
     card.style.zIndex = String(assets.length - index);
     if (src.type === 'html') {
       card.classList.add('ticket--source');
+      const preview = document.createElement('img');
+      preview.className = 'source-preview';
+      preview.dataset.src = `./assets/${src.preview}`;
+      preview.alt = `第 ${index + 1} 张小票预览`;
+      preview.width = src.width;
+      preview.height = src.height;
+      preview.loading = 'lazy';
+      preview.decoding = 'async';
+      preview.fetchPriority = 'low';
+      preview.draggable = false;
+      preview.addEventListener('load', () => revealImage(preview, card));
+      preview.addEventListener('error', () => useFallbackImage(preview, card, `第 ${index + 1} 张`));
+      card.appendChild(preview);
       const frame = document.createElement('iframe');
       frame.title = `第 ${index + 1} 张原始小票页面`;
       frame.dataset.src = `./assets/${src.src}?v=${BUILD_VERSION}`;
@@ -60,7 +110,9 @@ function createCards() {
       frame.setAttribute('scrolling', 'auto');
       card.appendChild(frame);
       frame.addEventListener('load', () => {
-        if (frame.getAttribute('src') && frame.getAttribute('src') !== 'about:blank') card.classList.add('is-resource-ready');
+        if (frame.getAttribute('src') && frame.getAttribute('src') !== 'about:blank') {
+          card.classList.add('is-resource-ready', 'is-frame-ready');
+        }
         try {
           const sourceDocument = frame.contentDocument;
           sourceDocument.documentElement.style.touchAction = 'pan-y pinch-zoom';
@@ -134,8 +186,8 @@ function createCards() {
       image.decoding = 'async';
       image.fetchPriority = index === 0 ? 'high' : 'low';
       image.draggable = false;
-      image.addEventListener('load', () => card.classList.add('is-resource-ready'));
-      image.addEventListener('error', () => card.classList.add('is-resource-error'));
+      image.addEventListener('load', () => revealImage(image, card));
+      image.addEventListener('error', () => useFallbackImage(image, card, `第 ${index + 1} 张`));
       card.appendChild(image);
     }
     stack.appendChild(card);
@@ -160,6 +212,7 @@ function syncCardResources() {
         image.src = image.dataset.src;
       } else if (index < activeIndex && image.hasAttribute('src')) {
         image.removeAttribute('src');
+        delete image.dataset.fallbackApplied;
         card.classList.remove('is-resource-ready', 'is-resource-error');
       }
     }
@@ -167,10 +220,12 @@ function syncCardResources() {
     if (frame) {
       if (index === activeIndex && !frame.hasAttribute('src')) {
         frame.src = frame.dataset.src;
+      } else if (index > activeIndex && index <= activeIndex + PRELOAD_AHEAD) {
+        prefetchSource(frame.dataset.src);
       } else if (index < activeIndex && frame.hasAttribute('src')) {
         frame.src = 'about:blank';
         frame.removeAttribute('src');
-        card.classList.remove('is-resource-ready');
+        card.classList.remove('is-frame-ready');
       }
     }
   });
@@ -185,16 +240,33 @@ function cardScale(card) {
 
 function dismissSourceToLeft(card) {
   if (Number(card.dataset.index) !== activeIndex || card.classList.contains('is-dismissed')) return;
+  window.clearTimeout(transitionTimer);
   card.style.transition = 'transform .42s cubic-bezier(.2,.85,.25,1), opacity .34s ease';
-  card.style.transform = `translate(-50%, 0) translate(${-screen.clientWidth * 1.45}px, 0) rotate(-9deg) scale(1)`;
+  card.style.transform = `translate(-50%, 0) translate3d(${-screen.clientWidth * 1.45}px, 0, 0) rotate(-9deg) scale(1)`;
   card.classList.add('is-dismissed');
-  window.setTimeout(() => {
+  transitionTimer = window.setTimeout(() => {
     activeIndex += 1;
     expanded = activeIndex < assets.length;
     zoom = 1;
     drag = { active: false, x: 0, y: 0, baseY: 0 };
     renderCards();
   }, 390);
+}
+
+function renderActiveTransform() {
+  const card = currentCard();
+  if (!card || !expanded) return;
+  const x = drag.active ? drag.x : 0;
+  const y = drag.active ? drag.y : Number(card.dataset.scrollY || 0);
+  card.style.transform = `translate(-50%, 0) translate3d(${x}px, ${y}px, 0) rotate(0deg) scale(${cardScale(card)})`;
+}
+
+function queueActiveTransform() {
+  if (transformFrame) return;
+  transformFrame = requestAnimationFrame(() => {
+    transformFrame = 0;
+    renderActiveTransform();
+  });
 }
 
 function renderCards() {
@@ -206,13 +278,11 @@ function renderCards() {
     card.classList.toggle('is-dismissed', hidden);
     card.classList.toggle('is-past', hidden);
     if (index === activeIndex && expanded) {
-      const x = drag.active ? drag.x : 0;
-      const y = drag.active ? drag.y : Number(card.dataset.scrollY || 0);
-      card.style.transform = `translate(-50%, 0) translate(${x}px, ${y}px) rotate(0deg) scale(${cardScale(card)})`;
+      renderActiveTransform();
     } else {
       const offset = offsets[index];
       const scale = index === activeIndex ? 1 : Math.max(.82, 1 - index * .012);
-      card.style.transform = `translate(-50%, -50%) translate(${offset.x}px, ${offset.y}px) rotate(${rotations[index]}deg) scale(${scale})`;
+      card.style.transform = `translate(-50%, -50%) translate3d(${offset.x}px, ${offset.y}px, 0) rotate(${rotations[index]}deg) scale(${scale})`;
     }
   });
   statusText.textContent = activeIndex < assets.length ? `第 ${activeIndex + 1} 张 / 共 ${assets.length} 张` : `共 ${assets.length} 张`;
@@ -234,7 +304,7 @@ function bindCard(card) {
     }
     if (event.isTrusted && card.setPointerCapture) card.setPointerCapture(event.pointerId);
     pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
-    drag = { active: true, pointerId: event.pointerId, startX: event.clientX, startY: event.clientY, x: 0, y: Number(card.dataset.scrollY || 0), baseY: Number(card.dataset.scrollY || 0), moved: false, mode: null };
+    drag = { active: true, pointerId: event.pointerId, startX: event.clientX, startY: event.clientY, x: 0, y: Number(card.dataset.scrollY || 0), baseY: Number(card.dataset.scrollY || 0), moved: false, mode: null, limit: expanded ? scrollLimit(card) : 260 };
     card.classList.add('is-dragging');
     hint.classList.add('is-hidden');
   });
@@ -251,8 +321,10 @@ function bindCard(card) {
         const values = [...pointers.values()];
         const distance = Math.hypot(values[0].x - values[1].x, values[0].y - values[1].y);
         zoom = Math.min(1.45, Math.max(.68, pinchStart.zoom * distance / pinchStart.distance));
+        const wasExpanded = expanded;
         expanded = true;
-        renderCards();
+        if (wasExpanded) queueActiveTransform();
+        else renderCards();
       }
       return;
     }
@@ -261,8 +333,8 @@ function bindCard(card) {
     drag.moved = Math.abs(dx) + Math.abs(dy) > 5;
     if (!drag.mode && Math.abs(dx) + Math.abs(dy) > 8) drag.mode = Math.abs(dx) > Math.abs(dy) ? 'horizontal' : 'vertical';
     if (drag.mode === 'horizontal') drag.x = dx;
-    if (drag.mode === 'vertical') drag.y = Math.max(-scrollLimit(card), Math.min(260, drag.baseY + dy));
-    renderCards();
+    if (drag.mode === 'vertical') drag.y = Math.max(-(drag.limit || 260), Math.min(260, drag.baseY + dy));
+    queueActiveTransform();
   });
 
   const release = (event) => {
@@ -275,10 +347,11 @@ function bindCard(card) {
     if (expanded && !shouldDismiss) card.dataset.scrollY = String(drag.y);
     drag.active = false;
     if (shouldDismiss) {
+      window.clearTimeout(transitionTimer);
       card.style.transition = 'transform .42s cubic-bezier(.2,.85,.25,1), opacity .34s ease';
-      card.style.transform = `translate(-50%, -50%) translate(${drag.x < 0 ? -screen.clientWidth * 1.4 : screen.clientWidth * 1.4}px, ${drag.y}px) rotate(${drag.x < 0 ? -10 : 10}deg) scale(${cardScale(card)})`;
+      card.style.transform = `translate(-50%, -50%) translate3d(${drag.x < 0 ? -screen.clientWidth * 1.4 : screen.clientWidth * 1.4}px, ${drag.y}px, 0) rotate(${drag.x < 0 ? -10 : 10}deg) scale(${cardScale(card)})`;
       card.classList.add('is-dismissed');
-      window.setTimeout(() => {
+      transitionTimer = window.setTimeout(() => {
         activeIndex += 1;
         expanded = activeIndex < assets.length;
         zoom = 1;
@@ -288,7 +361,7 @@ function bindCard(card) {
     } else {
       drag.x = 0;
       drag.y = expanded ? Number(card.dataset.scrollY || drag.y) : 0;
-      renderCards();
+      queueActiveTransform();
     }
   };
   card.addEventListener('pointerup', release);
@@ -318,7 +391,7 @@ screen.addEventListener('pointerdown', (event) => {
     return;
   }
   pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
-  drag = { active: true, pointerId: event.pointerId, startX: event.clientX, startY: event.clientY, x: 0, y: Number(card.dataset.scrollY || 0), baseY: Number(card.dataset.scrollY || 0), moved: false, mode: null };
+  drag = { active: true, pointerId: event.pointerId, startX: event.clientX, startY: event.clientY, x: 0, y: Number(card.dataset.scrollY || 0), baseY: Number(card.dataset.scrollY || 0), moved: false, mode: null, limit: expanded ? scrollLimit(card) : 260 };
   card.classList.add('is-dragging');
   hint.classList.add('is-hidden');
 }, { passive: false });
@@ -336,7 +409,7 @@ window.addEventListener('message', (event) => {
     if (data.phase === 'move') {
       zoom = Math.min(1.45, Math.max(.68, sourcePinchStartZoom * (Number(data.scale) || 1)));
       expanded = true;
-      renderCards();
+      queueActiveTransform();
     }
     return;
   }
@@ -367,7 +440,7 @@ document.addEventListener('pointerup', (event) => {
   drag.y = 0;
   pointers.clear();
   pinchStart = null;
-  renderCards();
+  queueActiveTransform();
 }, true);
 
 document.addEventListener('pointercancel', () => {
@@ -379,7 +452,7 @@ document.addEventListener('pointercancel', () => {
   drag.y = 0;
   pointers.clear();
   pinchStart = null;
-  renderCards();
+  queueActiveTransform();
 }, true);
 
 screen.addEventListener('wheel', (event) => {
@@ -388,14 +461,14 @@ screen.addEventListener('wheel', (event) => {
   if (event.ctrlKey || event.metaKey) {
     event.preventDefault();
     zoom = Math.min(1.45, Math.max(.68, zoom - event.deltaY * .001));
-    renderCards();
+    queueActiveTransform();
     return;
   }
   if (!card.classList.contains('ticket--source')) {
     event.preventDefault();
     drag.y = Math.max(-scrollLimit(card), Math.min(260, Number(card.dataset.scrollY || drag.y) - event.deltaY * .35));
     card.dataset.scrollY = String(drag.y);
-    renderCards();
+    queueActiveTransform();
   }
 }, { passive: false });
 
@@ -417,6 +490,19 @@ function playOpeningSequence() {
 
 document.querySelector('#resetButton').addEventListener('click', reset);
 document.querySelector('#emptyReset').addEventListener('click', reset);
-function reset() { window.clearTimeout(openingTimer); activeIndex = 0; expanded = false; zoom = 1; drag = { active: false, x: 0, y: 0, baseY: 0 }; hint.classList.remove('is-hidden'); createCards(); }
+function reset() {
+  window.clearTimeout(openingTimer);
+  window.clearTimeout(transitionTimer);
+  if (transformFrame) cancelAnimationFrame(transformFrame);
+  transformFrame = 0;
+  pointers.clear();
+  pinchStart = null;
+  activeIndex = 0;
+  expanded = false;
+  zoom = 1;
+  drag = { active: false, x: 0, y: 0, baseY: 0 };
+  hint.classList.remove('is-hidden');
+  createCards();
+}
 createCards();
 playOpeningSequence();

@@ -767,7 +767,7 @@
       box-shadow: 0 18px 35px rgba(0,0,0,.5), 10px 12px 0 rgba(0,0,0,.22);
       transform-origin: 50% 5%;
       transform: translateX(var(--nudge, 0)) rotate(var(--tilt, 0deg));
-      transition: max-height 520ms cubic-bezier(.2,.75,.2,1), transform 340ms ease, box-shadow 340ms ease;
+      transition: transform 340ms ease, box-shadow 340ms ease, opacity 220ms ease;
       cursor: default;
       isolation: isolate;
     }
@@ -935,7 +935,11 @@
       border: 2px solid #111;
       background: #fff;
       filter: saturate(.92) contrast(1.02);
+      opacity: 0;
+      transition: opacity 220ms ease;
     }
+
+    .ticket-item img.is-loaded { opacity: 1; }
 
     .ticket-item.is-chart img {
       aspect-ratio: 4 / 3;
@@ -1409,9 +1413,10 @@
     }
 
     function renderRows(expanded = false) {
-      tbody.innerHTML = rows
-        .map((row, index) => `
-          <tr class="${!expanded && index >= 5 ? "is-hidden" : ""}">
+      const renderedRows = expanded ? rows : rows.slice(0, 5);
+      tbody.innerHTML = renderedRows
+        .map((row) => `
+          <tr>
             <td>${String(row.no).padStart(2, "0")}</td>
             <td>${row.amount}</td>
             <td>${row.protein}</td>
@@ -1432,6 +1437,22 @@
     });
 
     renderRows(false);
+
+    function prepareProgressiveImage(image, label) {
+      const reveal = () => {
+        const finish = () => image.classList.add("is-loaded");
+        if (typeof image.decode === "function") image.decode().catch(() => {}).finally(() => requestAnimationFrame(finish));
+        else requestAnimationFrame(finish);
+      };
+      image.addEventListener("load", reveal);
+      image.addEventListener("error", () => {
+        if (image.dataset.fallbackApplied === "true") return;
+        image.dataset.fallbackApplied = "true";
+        const safeLabel = String(label).replace(/[<>&"']/g, "");
+        const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="900" viewBox="0 0 1200 900"><rect width="1200" height="900" fill="#ece9df"/><rect x="40" y="40" width="1120" height="820" fill="none" stroke="#333" stroke-width="4" stroke-dasharray="16 16"/><text x="600" y="430" font-family="sans-serif" font-size="42" text-anchor="middle" fill="#222">图片暂未加载</text><text x="600" y="490" font-family="sans-serif" font-size="24" text-anchor="middle" fill="#666">${safeLabel}</text></svg>`;
+        image.src = `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(svg)}`;
+      });
+    }
 
     function buildTicketDeck() {
       const receipt = document.querySelector(".receipt");
@@ -1483,13 +1504,14 @@
           const item = group.item;
           entry.className = "ticket-item photo-only";
           const image = document.createElement("img");
-          image.src = `${item.src}?v=20261129-1`;
           image.alt = item.alt;
           image.width = item.width;
           image.height = item.height;
           image.loading = index === 0 ? "eager" : "lazy";
           image.decoding = "async";
           image.fetchPriority = index === 0 ? "auto" : "low";
+          prepareProgressiveImage(image, item.alt);
+          image.src = `${item.src}?v=20261129-2`;
           entry.appendChild(image);
         } else {
           entry.className = "ticket-item is-empty";
