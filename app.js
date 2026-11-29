@@ -1,18 +1,20 @@
 const assets = [
-  { type: "image", src: "latest/ticket-1.png" },
-  { type: "image", src: "latest/ticket-2.png" },
+  { type: "image", src: "latest/ticket-1.png", width: 508, height: 1545 },
+  { type: "image", src: "latest/ticket-2.png", width: 948, height: 1659 },
   { type: "html", src: "latest/ticket-3.html" },
-  { type: "image", src: "latest/ticket-4.png" },
-  { type: "image", src: "latest/ticket-5.png" },
-  { type: "image", src: "latest/ticket-6.png" },
+  { type: "image", src: "latest/ticket-4.png", width: 1422, height: 2532 },
+  { type: "image", src: "latest/ticket-5.png", width: 524, height: 1620 },
+  { type: "image", src: "latest/ticket-6.png", width: 1024, height: 1536 },
   { type: "html", src: "latest/ticket-7.html" },
-  { type: "image", src: "latest/ticket-8.png" },
-  { type: "image", src: "latest/ticket-9.png" },
+  { type: "image", src: "latest/ticket-8.png", width: 1000, height: 3340 },
+  { type: "image", src: "latest/ticket-9.png", width: 941, height: 1671 },
   { type: "html", src: "latest/ticket-10.html" },
-  { type: "image", src: "latest/ticket-11.png" },
-  { type: "image", src: "latest/ticket-12.png" },
-  { type: "image", src: "latest/ticket-13.png" }
+  { type: "image", src: "latest/ticket-11.png", width: 392, height: 1660 },
+  { type: "image", src: "latest/ticket-12.png", width: 416, height: 1600 },
+  { type: "image", src: "latest/ticket-13.png", width: 1055, height: 1491 }
 ];
+const PRELOAD_AHEAD = 2;
+const BUILD_VERSION = "20261129-1";
 const rotations = [-8, 6, -4, 8, -6, 4, -9, 7, -5, 5, -7, 4, -3];
 const offsets = [{x:0,y:-22},{x:-18,y:-4},{x:19,y:4},{x:-27,y:6},{x:27,y:-1},{x:-12,y:14},{x:14,y:12},{x:-30,y:20},{x:32,y:18},{x:-19,y:25},{x:22,y:29},{x:-11,y:34},{x:12,y:38}];
 
@@ -29,6 +31,7 @@ let drag = { active: false, pointerId: null, startX: 0, startY: 0, x: 0, y: 0, b
 let zoom = 1;
 let sourcePinchStartZoom = 1;
 let openingTimer = 0;
+let syncedResourceIndex = -1;
 const pointers = new Map();
 let pinchStart = null;
 
@@ -38,6 +41,7 @@ function scrollLimit(card) {
 
 function createCards() {
   stack.innerHTML = '';
+  syncedResourceIndex = -1;
   assets.forEach((src, index) => {
     const card = document.createElement('div');
     card.className = 'ticket';
@@ -51,11 +55,12 @@ function createCards() {
       card.classList.add('ticket--source');
       const frame = document.createElement('iframe');
       frame.title = `第 ${index + 1} 张原始小票页面`;
-      frame.dataset.src = `./assets/${src.src}`;
+      frame.dataset.src = `./assets/${src.src}?v=${BUILD_VERSION}`;
       frame.loading = 'lazy';
       frame.setAttribute('scrolling', 'auto');
       card.appendChild(frame);
       frame.addEventListener('load', () => {
+        if (frame.getAttribute('src') && frame.getAttribute('src') !== 'about:blank') card.classList.add('is-resource-ready');
         try {
           const sourceDocument = frame.contentDocument;
           sourceDocument.documentElement.style.touchAction = 'pan-y pinch-zoom';
@@ -121,9 +126,16 @@ function createCards() {
       });
     } else {
       const image = document.createElement('img');
-      image.src = `./assets/${src.src}`;
+      image.dataset.src = `./assets/${src.src}`;
       image.alt = `第 ${index + 1} 张小票`;
+      image.width = src.width;
+      image.height = src.height;
+      image.loading = 'lazy';
+      image.decoding = 'async';
+      image.fetchPriority = index === 0 ? 'high' : 'low';
       image.draggable = false;
+      image.addEventListener('load', () => card.classList.add('is-resource-ready'));
+      image.addEventListener('error', () => card.classList.add('is-resource-error'));
       card.appendChild(image);
     }
     stack.appendChild(card);
@@ -133,6 +145,36 @@ function createCards() {
 }
 
 function currentCard() { return stack.querySelector(`[data-index="${activeIndex}"]`); }
+function syncCardResources() {
+  if (syncedResourceIndex === activeIndex) return;
+  syncedResourceIndex = activeIndex;
+  [...stack.children].forEach((card) => {
+    const index = Number(card.dataset.index);
+    const image = card.querySelector('img[data-src]');
+    const frame = card.querySelector('iframe[data-src]');
+    const shouldPreload = index >= activeIndex && index <= activeIndex + PRELOAD_AHEAD;
+
+    if (image) {
+      if (shouldPreload && !image.hasAttribute('src')) {
+        image.fetchPriority = index === activeIndex ? 'high' : 'low';
+        image.src = image.dataset.src;
+      } else if (index < activeIndex && image.hasAttribute('src')) {
+        image.removeAttribute('src');
+        card.classList.remove('is-resource-ready', 'is-resource-error');
+      }
+    }
+
+    if (frame) {
+      if (index === activeIndex && !frame.hasAttribute('src')) {
+        frame.src = frame.dataset.src;
+      } else if (index < activeIndex && frame.hasAttribute('src')) {
+        frame.src = 'about:blank';
+        frame.removeAttribute('src');
+        card.classList.remove('is-resource-ready');
+      }
+    }
+  });
+}
 function cardScale(card) {
   if (card.classList.contains('ticket--wide-expanded')) return zoom * 1.82;
   if (card.classList.contains('ticket--expanded-extra')) return zoom * 1.22;
@@ -162,10 +204,7 @@ function renderCards() {
     card.classList.toggle('is-top', index === activeIndex);
     card.classList.toggle('is-expanded', index === activeIndex && expanded && !hidden);
     card.classList.toggle('is-dismissed', hidden);
-    if (index === activeIndex && !hidden && card.classList.contains('ticket--source')) {
-      const frame = card.querySelector('iframe');
-      if (frame && !frame.src) frame.src = frame.dataset.src;
-    }
+    card.classList.toggle('is-past', hidden);
     if (index === activeIndex && expanded) {
       const x = drag.active ? drag.x : 0;
       const y = drag.active ? drag.y : Number(card.dataset.scrollY || 0);
@@ -178,6 +217,7 @@ function renderCards() {
   });
   statusText.textContent = activeIndex < assets.length ? `第 ${activeIndex + 1} 张 / 共 ${assets.length} 张` : `共 ${assets.length} 张`;
   emptyState.hidden = activeIndex < assets.length;
+  syncCardResources();
 }
 
 function bindCard(card) {
@@ -366,12 +406,13 @@ function playOpeningSequence() {
   });
 
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const compactScreen = window.matchMedia('(max-width: 540px)').matches;
   openingTimer = window.setTimeout(() => {
     expanded = true;
     zoom = 1;
     renderCards();
     hint.classList.add('is-hidden');
-  }, reducedMotion ? 140 : 3300);
+  }, reducedMotion ? 140 : compactScreen ? 650 : 1600);
 }
 
 document.querySelector('#resetButton').addEventListener('click', reset);
