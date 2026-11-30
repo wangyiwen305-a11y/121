@@ -1,5 +1,5 @@
 const assets = [
-  { type: "image", src: "latest/ticket-1.png", preview: "latest/ticket-1.png", width: 508, height: 1545 },
+  { type: "image", src: "latest/ticket-1-products.png", preview: "latest/ticket-1-products.png", width: 508, height: 1545 },
   { type: "image", src: "latest/ticket-2.png", preview: "previews/ticket-2.png", width: 948, height: 1659 },
   { type: "html", src: "latest/ticket-3.html", preview: "latest/ticket-3-cutout.png", previewWidth: 556, previewHeight: 1891, width: 1072, height: 1947 },
   { type: "image", src: "latest/ticket-4.png", preview: "previews/ticket-4.png", width: 1422, height: 2532 },
@@ -14,7 +14,7 @@ const assets = [
   { type: "image", src: "latest/ticket-13.png", preview: "previews/ticket-13.png", width: 1055, height: 1491 }
 ];
 const PRELOAD_AHEAD = 2;
-const BUILD_VERSION = "20261129-6";
+const BUILD_VERSION = "20261130-2";
 const rotations = [-8, 6, -4, 8, -6, 4, -9, 7, -5, 5, -7, 4, -3];
 const offsets = [{x:0,y:-22},{x:-18,y:-4},{x:19,y:4},{x:-27,y:6},{x:27,y:-1},{x:-12,y:14},{x:14,y:12},{x:-30,y:20},{x:32,y:18},{x:-19,y:25},{x:22,y:29},{x:-11,y:34},{x:12,y:38}];
 
@@ -211,6 +211,7 @@ function createCards() {
       image.addEventListener('load', () => revealImage(image, card));
       image.addEventListener('error', () => card.classList.add('is-resource-error'));
       card.appendChild(image);
+      if (index === 0) image.alt = '首页小票，商品名称依次为蛋白质、热量、糖、钠、脂肪';
     }
     stack.appendChild(card);
     bindCard(card);
